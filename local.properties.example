@@ -1,0 +1,5 @@
+# Copy this file to local.properties (which is gitignored) and fill in your values.
+# Never commit real secrets or service-role keys to version control.
+sdk.dir=
+SUPABASE_URL=
+SUPABASE_ANON_KEY=

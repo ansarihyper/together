@@ -1,0 +1,80 @@
+package com.mzs.app.di
+
+import android.util.Log
+import com.mzs.app.BuildConfig
+import com.mzs.app.data.remote.SupabaseConfig
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.realtime
+import io.ktor.client.engine.okhttp.OkHttp
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object SupabaseModule {
+
+    private const val TAG = "SupabaseModule"
+    private const val UNCONFIGURED_URL = "https://unconfigured.invalid"
+    private const val UNCONFIGURED_KEY = "unconfigured"
+
+    @Provides
+    @Singleton
+    fun provideSupabaseConfig(): SupabaseConfig {
+        return SupabaseConfig(
+            url = BuildConfig.SUPABASE_URL,
+            anonKey = BuildConfig.SUPABASE_ANON_KEY,
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideSupabaseClient(config: SupabaseConfig): SupabaseClient {
+        if (!config.isConfigured) {
+            Log.w(
+                TAG,
+                "SUPABASE_URL or SUPABASE_ANON_KEY is missing in local.properties. " +
+                    "Using an inert placeholder endpoint until configured.",
+            )
+        }
+
+        return createSupabaseClient(
+            supabaseUrl = config.url.ifBlank { UNCONFIGURED_URL },
+            supabaseKey = config.anonKey.ifBlank { UNCONFIGURED_KEY },
+        ) {
+            // OkHttp engine supports WebSockets required by supabase-kt Realtime.
+            httpEngine = OkHttp.create {
+                config {
+                    connectTimeout(15, TimeUnit.SECONDS)
+                    readTimeout(30, TimeUnit.SECONDS)
+                    writeTimeout(30, TimeUnit.SECONDS)
+                    pingInterval(20, TimeUnit.SECONDS)
+                }
+            }
+            install(Auth)
+            install(Postgrest)
+            install(Realtime)
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun provideSupabaseAuth(client: SupabaseClient): Auth = client.auth
+
+    @Provides
+    @Singleton
+    fun provideSupabasePostgrest(client: SupabaseClient): Postgrest = client.postgrest
+
+    @Provides
+    @Singleton
+    fun provideSupabaseRealtime(client: SupabaseClient): Realtime = client.realtime
+}

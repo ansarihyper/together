@@ -1,0 +1,27 @@
+# Local machine configuration & secrets
+local.properties
+/local.properties
+google-services.json
+**/google-services.json
+
+# Signing keys & keystores
+*.keystore
+*.jks
+key.properties
+
+# Gradle & Kotlin caches / build outputs
+.gradle/
+.kotlin/
+build/
+**/build/
+/captures
+.externalNativeBuild/
+.cxx/
+
+# Android Studio & IntelliJ IDEA
+.idea/
+*.iml
+
+# OS / Editor files
+.DS_Store
+Thumbs.db

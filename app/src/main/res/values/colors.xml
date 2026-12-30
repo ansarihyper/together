@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mzs_background">#0F0A1F</color>
+    <color name="mzs_surface">#1A1330</color>
+    <color name="mzs_primary">#8B5CF6</color>
+    <color name="mzs_accent">#EC4899</color>
+</resources>
