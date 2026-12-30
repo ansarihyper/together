@@ -101,14 +101,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.mzs.app.data.media.CallUiState
 import com.mzs.app.data.media.MoviePlayerState
 import com.mzs.app.data.remote.MovieFileExtractor
 import com.mzs.app.domain.model.MovieAspectRatio
 import com.mzs.app.domain.model.MovieFileInfo
 import com.mzs.app.domain.model.MovieMatchStatus
+import com.mzs.app.domain.util.CallTimerFormatter
 import com.mzs.app.domain.util.MovieSyncMath
 import com.mzs.app.ui.components.GlassCard
 import com.mzs.app.ui.components.GradientButton
+import com.mzs.app.ui.screens.call.CallViewModel
+import com.mzs.app.ui.screens.call.LiveKitParticipantVideo
 import com.mzs.app.ui.theme.MZSTheme
 import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsError
@@ -127,13 +131,27 @@ fun MoviePlayerScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MovieViewModel = hiltViewModel(),
+    callViewModel: CallViewModel = hiltViewModel(),
 ) {
     val state by viewModel.playerState.collectAsStateWithLifecycle()
     val isInPipMode by viewModel.isInPipMode.collectAsStateWithLifecycle()
+    val callState by callViewModel.callState.collectAsStateWithLifecycle()
+    val liveKitRoom by callViewModel.room.collectAsStateWithLifecycle()
+    val remoteParticipant by callViewModel.remoteParticipant.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? Activity
     val view = LocalView.current
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(callState.isCallInProgress) {
+        viewModel.setCallActive(callState.isCallInProgress)
+    }
+
+    LaunchedEffect(callState.isCallInProgress, callState.isSomeoneSpeaking, state.duckingEnabled) {
+        val shouldDuck = callState.isCallInProgress &&
+            CallTimerFormatter.shouldDuckMovie(state.duckingEnabled, callState.isSomeoneSpeaking)
+        viewModel.setAudioDuckingLevel(shouldDuck)
+    }
 
     val canEnterPip = remember(context) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
@@ -210,9 +228,23 @@ fun MoviePlayerScreen(
 
     MoviePlayerContent(
         state = state,
+        callState = callState,
         isInPipMode = isInPipMode,
         canEnterPip = canEnterPip,
         showChatPanel = showChatPanel,
+        partnerCamContent = {
+            if (callState.isCallInProgress && callState.isPartnerCameraOn) {
+                LiveKitParticipantVideo(
+                    room = liveKitRoom,
+                    participant = remoteParticipant,
+                    mirror = false,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        },
+        onToggleCallMute = callViewModel::toggleMicMute,
+        onTogglePartnerCamSize = callViewModel::togglePartnerCamSize,
+        onTogglePartnerCamHidden = callViewModel::setPartnerCamHiddenInMovie,
         videoSurface = { zoomScale ->
             val player = viewModel.exoPlayer
             AndroidView(
@@ -317,6 +349,8 @@ fun MoviePlayerScreen(
             matchStatus = state.matchStatus,
             partnerName = state.partnerName,
             canEnterPip = canEnterPip,
+            duckingEnabled = state.duckingEnabled,
+            onToggleDucking = viewModel::setDuckingEnabled,
             onSelectSpeed = viewModel::setPlaybackSpeed,
             onSelectAspectRatio = viewModel::setAspectRatio,
             onSelectSubtitleSize = viewModel::setSubtitleSize,
@@ -350,6 +384,11 @@ fun MoviePlayerContent(
     onAdjustBrightness: (Float) -> Float,
     onAdjustVolume: (Float) -> Float,
     modifier: Modifier = Modifier,
+    callState: CallUiState = CallUiState(),
+    partnerCamContent: @Composable () -> Unit = {},
+    onToggleCallMute: () -> Unit = {},
+    onTogglePartnerCamSize: () -> Unit = {},
+    onTogglePartnerCamHidden: (Boolean) -> Unit = {},
 ) {
     var controlsVisible by remember { mutableStateOf(true) }
     var isLocked by remember { mutableStateOf(false) }
@@ -497,9 +536,20 @@ fun MoviePlayerContent(
             // Floating emoji reactions across video
             FloatingEmojiLayer(emojis = state.floatingEmojis)
 
-            // Reserved draggable floating slot for Phase 7 partner video call
+            // Live draggable partner video window when a call is active (or reserved slot otherwise)
             if (state.selectedFile != null && !isLocked && !showChatPanel) {
-                DraggablePartnerCamSlot(partnerName = state.partnerName)
+                DraggablePartnerCamSlot(
+                    partnerName = state.partnerName,
+                    isCallActive = callState.isCallInProgress,
+                    isPartnerCameraOn = callState.isPartnerCameraOn,
+                    isMicMuted = callState.isMicMuted,
+                    camSize = callState.partnerCamSize,
+                    isHidden = callState.isPartnerCamHiddenInMovie,
+                    partnerVideoContent = partnerCamContent,
+                    onToggleSize = onTogglePartnerCamSize,
+                    onToggleMute = onToggleCallMute,
+                    onToggleHidden = onTogglePartnerCamHidden,
+                )
             }
 
             // Live sync / buffering / offline chip

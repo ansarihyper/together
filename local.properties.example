@@ -3,3 +3,5 @@
 sdk.dir=
 SUPABASE_URL=
 SUPABASE_ANON_KEY=
+# Public LiveKit server WebSocket URL only (never put API key/secret in the app)
+LIVEKIT_URL=

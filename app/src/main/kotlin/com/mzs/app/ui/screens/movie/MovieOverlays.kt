@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragIndicator
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +67,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mzs.app.domain.model.FloatingEmoji
 import com.mzs.app.domain.model.MessageType
+import com.mzs.app.domain.model.PartnerCamSize
 import com.mzs.app.ui.screens.chat.ChatViewModel
 import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
@@ -112,17 +119,58 @@ fun FloatingEmojiLayer(
 }
 
 /**
- * Reserved draggable floating window slot for Phase 7 partner video call (empty for now).
+ * Draggable floating partner video window inside the movie player.
+ * Shows live LiveKit partner video when in a call (with resize small/medium, mute, and hide controls),
+ * or a compact call launcher pill when no call is active.
  */
 @Composable
 fun DraggablePartnerCamSlot(
     partnerName: String,
+    isCallActive: Boolean = false,
+    isPartnerCameraOn: Boolean = false,
+    isMicMuted: Boolean = false,
+    camSize: PartnerCamSize = PartnerCamSize.SMALL,
+    isHidden: Boolean = false,
+    partnerVideoContent: @Composable () -> Unit = {},
+    onToggleSize: () -> Unit = {},
+    onToggleMute: () -> Unit = {},
+    onToggleHidden: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        if (isHidden && isCallActive) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 64.dp, end = 16.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(1.dp, MzsPrimary.copy(alpha = 0.55f), CircleShape)
+                    .clickable { onToggleHidden(false) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Videocam,
+                    contentDescription = "Show partner cam",
+                    tint = MzsAccent,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Show Cam",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MzsTextPrimary,
+                )
+            }
+            return@BoxWithConstraints
+        }
+
         val density = LocalDensity.current
-        val slotWidthPx = with(density) { 104.dp.toPx() }
-        val slotHeightPx = with(density) { 132.dp.toPx() }
+        val targetWidthDp = if (isCallActive) camSize.widthDp else 104
+        val targetHeightDp = if (isCallActive) camSize.heightDp else 132
+        val slotWidthPx = with(density) { targetWidthDp.dp.toPx() }
+        val slotHeightPx = with(density) { targetHeightDp.dp.toPx() }
         val marginPx = with(density) { 16.dp.toPx() }
         val maxX = (constraints.maxWidth - slotWidthPx - marginPx).coerceAtLeast(marginPx)
         val maxY = (constraints.maxHeight - slotHeightPx - marginPx).coerceAtLeast(marginPx)
@@ -130,15 +178,15 @@ fun DraggablePartnerCamSlot(
         var offsetX by remember(maxX) { mutableFloatStateOf(maxX) }
         var offsetY by remember(maxY) { mutableFloatStateOf(with(density) { 64.dp.toPx() }.coerceIn(marginPx, maxY)) }
 
-        Column(
+        Box(
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
-                .size(width = 104.dp, height = 132.dp)
+                .size(width = targetWidthDp.dp, height = targetHeightDp.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color.Black.copy(alpha = 0.42f))
+                .background(Color.Black.copy(alpha = 0.56f))
                 .border(
                     width = 1.dp,
-                    color = MzsPrimary.copy(alpha = 0.45f),
+                    color = if (isCallActive) MzsAccent.copy(alpha = 0.65f) else MzsPrimary.copy(alpha = 0.45f),
                     shape = RoundedCornerShape(18.dp),
                 )
                 .pointerInput(maxX, maxY) {
@@ -147,39 +195,113 @@ fun DraggablePartnerCamSlot(
                         offsetX = (offsetX + dragAmount.x).coerceIn(marginPx, maxX)
                         offsetY = (offsetY + dragAmount.y).coerceIn(marginPx, maxY)
                     }
-                }
-                .padding(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
+                },
         ) {
+            if (isCallActive && isPartnerCameraOn) {
+                partnerVideoContent()
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MzsPrimary.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isCallActive) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam,
+                            contentDescription = null,
+                            tint = if (isCallActive) MzsAccent else MzsTextSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isCallActive) "$partnerName\nCamera off" else "$partnerName\nCam",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                        color = MzsTextSecondary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // Drag indicator
             Icon(
                 imageVector = Icons.Rounded.DragIndicator,
-                contentDescription = "Drag partner camera slot",
-                tint = Color.White.copy(alpha = 0.45f),
-                modifier = Modifier.size(16.dp),
-            )
-            Box(
+                contentDescription = "Drag partner camera",
+                tint = Color.White.copy(alpha = 0.6f),
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MzsPrimary.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.VideocamOff,
-                    contentDescription = null,
-                    tint = MzsTextSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                text = "$partnerName\nCam · Ph 7",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                color = MzsTextSecondary,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                    .align(Alignment.TopCenter)
+                    .padding(top = 4.dp)
+                    .size(14.dp),
             )
+
+            // Live call overlay controls: mute, resize small/medium, hide
+            if (isCallActive) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.56f))
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(if (isMicMuted) Color.White else Color.White.copy(alpha = 0.16f))
+                            .clickable(onClick = onToggleMute),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isMicMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            contentDescription = if (isMicMuted) "Unmute" else "Mute",
+                            tint = if (isMicMuted) MzsBackground else Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable(onClick = onToggleSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInFull,
+                            contentDescription = "Resize partner camera",
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .clickable { onToggleHidden(true) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VisibilityOff,
+                            contentDescription = "Hide partner camera",
+                            tint = Color.White,
+                            modifier = Modifier.size(13.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -51,10 +51,12 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          LIVEKIT_URL: ${{ secrets.LIVEKIT_URL }}
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           URL_VALUE="$(printf '%s' "${SUPABASE_URL:-}" | tr -d '\r')"
           KEY_VALUE="$(printf '%s' "${SUPABASE_ANON_KEY:-}" | tr -d '\r')"
+          LK_URL_VALUE="$(printf '%s' "${LIVEKIT_URL:-}" | tr -d '\r')"
           if [ -z "$URL_VALUE" ] || [ -z "$KEY_VALUE" ]; then
             echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY secret is not set; writing dummy values for CI build."
             URL_VALUE="${URL_VALUE:-https://ci-dummy.invalid}"
@@ -62,10 +64,17 @@ jobs:
           else
             echo "Writing SUPABASE_URL and SUPABASE_ANON_KEY from GitHub Actions secrets to local.properties."
           fi
+          if [ -z "$LK_URL_VALUE" ]; then
+            echo "::warning::LIVEKIT_URL secret is not set; writing dummy URL for CI build."
+            LK_URL_VALUE="wss://ci-dummy.invalid"
+          else
+            echo "Writing LIVEKIT_URL from GitHub Actions secrets to local.properties."
+          fi
           {
             printf 'sdk.dir=%s\n' "$SDK_DIR"
             printf 'SUPABASE_URL=%s\n' "$URL_VALUE"
             printf 'SUPABASE_ANON_KEY=%s\n' "$KEY_VALUE"
+            printf 'LIVEKIT_URL=%s\n' "$LK_URL_VALUE"
           } > local.properties
 
       - name: Make Gradle wrapper executable

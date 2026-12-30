@@ -2,6 +2,7 @@ package com.mzs.app.di
 
 import android.util.Log
 import com.mzs.app.BuildConfig
+import com.mzs.app.data.remote.LiveKitConfig
 import com.mzs.app.data.remote.SupabaseConfig
 import dagger.Module
 import dagger.Provides
@@ -51,6 +52,10 @@ object SupabaseModule {
             anonKey = BuildConfig.SUPABASE_ANON_KEY,
         )
     }
+
+    @Provides
+    @Singleton
+    fun provideLiveKitConfig(): LiveKitConfig = LiveKitConfig(url = BuildConfig.LIVEKIT_URL)
 
     @Provides
     @Singleton

@@ -33,6 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -220,6 +222,8 @@ fun MovieSettingsBottomSheet(
     matchStatus: MovieMatchStatus,
     partnerName: String,
     canEnterPip: Boolean,
+    duckingEnabled: Boolean = true,
+    onToggleDucking: (Boolean) -> Unit = {},
     onSelectSpeed: (Float) -> Unit,
     onSelectAspectRatio: (MovieAspectRatio) -> Unit,
     onSelectSubtitleSize: (SubtitleSizeOption) -> Unit,
@@ -320,6 +324,40 @@ fun MovieSettingsBottomSheet(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+
+            // Audio ducking toggle during active voice/video call
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(MzsRadii.field))
+                    .background(MzsSurfaceVariant.copy(alpha = 0.55f))
+                    .border(1.dp, MzsThemeTokens.colors.divider, RoundedCornerShape(MzsRadii.field))
+                    .padding(horizontal = MzsSpacing.md, vertical = MzsSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Audio ducking on call",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MzsTextPrimary,
+                    )
+                    Text(
+                        text = "Lower movie volume slightly when someone talks",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MzsTextSecondary,
+                    )
+                }
+                Spacer(modifier = Modifier.width(MzsSpacing.sm))
+                Switch(
+                    checked = duckingEnabled,
+                    onCheckedChange = onToggleDucking,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = MzsAccent,
+                    ),
+                )
             }
 
             Row(

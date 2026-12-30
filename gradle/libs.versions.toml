@@ -26,6 +26,10 @@ ktor = "3.6.0"
 # Coil 3
 coil = "3.7.0"
 
+# LiveKit (Video & Voice Calls)
+livekitAndroid = "2.32.0"
+livekitCompose = "2.4.2"
+
 # Dependency Injection (Hilt)
 hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
@@ -88,6 +92,10 @@ ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.re
 # Coil 3
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+
+# LiveKit
+livekit-android = { module = "io.livekit:livekit-android", version.ref = "livekitAndroid" }
+livekit-compose = { module = "io.livekit:livekit-android-compose-components", version.ref = "livekitCompose" }
 
 # Hilt
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }

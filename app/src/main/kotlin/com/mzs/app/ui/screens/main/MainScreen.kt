@@ -29,10 +29,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.mzs.app.domain.model.CallPhase
+import com.mzs.app.domain.model.CallType
 import com.mzs.app.ui.components.MzsBottomNavBar
 import com.mzs.app.ui.components.MzsBottomNavReservedHeight
 import com.mzs.app.ui.components.MzsBottomTab
 import com.mzs.app.ui.navigation.MzsRoute
+import com.mzs.app.ui.screens.call.CallScreen
+import com.mzs.app.ui.screens.call.CallViewModel
+import com.mzs.app.ui.screens.call.IncomingCallScreen
 import com.mzs.app.ui.screens.chat.ChatScreen
 import com.mzs.app.ui.screens.home.HomeScreen
 import com.mzs.app.ui.screens.movie.MovieHubScreen
@@ -51,11 +57,13 @@ fun MainScreen(
     onUnpaired: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MainViewModel = hiltViewModel(),
+    callViewModel: CallViewModel = hiltViewModel(),
 ) {
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val chatUnreadCount by viewModel.chatUnreadCount.collectAsStateWithLifecycle()
+    val callState by callViewModel.callState.collectAsStateWithLifecycle()
 
     val selectedTab = when {
         destination?.hierarchy?.any { it.hasRoute<MzsRoute.ChatTab>() } == true -> MzsBottomTab.Chat
@@ -134,7 +142,9 @@ fun MainScreen(
                     },
                     onChatClick = { navigateToTab(MzsBottomTab.Chat) },
                     onVideoCallClick = {
-                        tabNavController.navigate(MzsRoute.VideoCall) { launchSingleTop = true }
+                        tabNavController.navigate(MzsRoute.Call(type = "video", autoStart = true)) {
+                            launchSingleTop = true
+                        }
                     },
                     onUnpaired = onUnpaired,
                 )
@@ -143,6 +153,16 @@ fun MainScreen(
             composable<MzsRoute.ChatTab> {
                 ChatScreen(
                     bottomBarPadding = if (isImeVisible) 0.dp else MzsBottomNavReservedHeight,
+                    onVoiceCallClick = {
+                        tabNavController.navigate(MzsRoute.Call(type = "voice", autoStart = true)) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onVideoCallClick = {
+                        tabNavController.navigate(MzsRoute.Call(type = "video", autoStart = true)) {
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
 
@@ -267,20 +287,27 @@ fun MainScreen(
             }
 
             composable<MzsRoute.VideoCall>(
-                enterTransition = {
-                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
-                },
-                popExitTransition = {
-                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
-                },
+                enterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(200)) },
             ) {
-                PlaceholderFeatureScreen(
-                    title = "Video Call",
-                    subtitle = "Face to face",
-                    description = "Coming in next phase",
-                    icon = Icons.Rounded.Videocam,
-                    accentColor = MzsAccent,
-                    onBackClick = { tabNavController.popBackStack() },
+                CallScreen(
+                    initialCallType = CallType.VIDEO,
+                    autoStartCall = true,
+                    onDismiss = { tabNavController.popBackStack() },
+                    viewModel = callViewModel,
+                )
+            }
+
+            composable<MzsRoute.Call>(
+                enterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(200)) },
+            ) { entry ->
+                val args = entry.toRoute<MzsRoute.Call>()
+                CallScreen(
+                    initialCallType = CallType.fromWire(args.type),
+                    autoStartCall = args.autoStart,
+                    onDismiss = { tabNavController.popBackStack() },
+                    viewModel = callViewModel,
                 )
             }
         }
@@ -291,6 +318,24 @@ fun MainScreen(
                 chatUnreadCount = chatUnreadCount,
                 onSelectTab = ::navigateToTab,
                 modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+
+        // Global incoming call overlay works across Home, Chat, Music, and Movie Player
+        if (callState.phase == CallPhase.INCOMING_RINGING) {
+            IncomingCallScreen(
+                partnerName = callState.partnerName,
+                partnerAvatarUrl = callState.partnerAvatarUrl,
+                callType = callState.callType,
+                onAccept = {
+                    callViewModel.acceptIncomingCall()
+                    tabNavController.navigate(
+                        MzsRoute.Call(type = callState.callType.wireValue, autoStart = false),
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onDecline = callViewModel::declineIncomingCall,
             )
         }
     }

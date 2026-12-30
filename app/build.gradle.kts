@@ -28,6 +28,7 @@ val localProperties = Properties().apply {
 
 val supabaseUrl = localProperties.getProperty("SUPABASE_URL", "").trim()
 val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY", "").trim()
+val livekitUrl = localProperties.getProperty("LIVEKIT_URL", "").trim()
 
 android {
     namespace = "com.mzs.app"
@@ -48,6 +49,7 @@ android {
 
         buildConfigField("String", "SUPABASE_URL", supabaseUrl.toBuildConfigString())
         buildConfigField("String", "SUPABASE_ANON_KEY", supabaseAnonKey.toBuildConfigString())
+        buildConfigField("String", "LIVEKIT_URL", livekitUrl.toBuildConfigString())
     }
 
     buildTypes {
@@ -131,6 +133,10 @@ dependencies {
     // Coil 3 image loading
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // LiveKit Video & Voice Calls
+    implementation(libs.livekit.android)
+    implementation(libs.livekit.compose)
 
     // Hilt DI
     implementation(libs.hilt.android)

@@ -53,4 +53,10 @@ sealed interface MzsRoute {
 
     @Serializable
     data object VideoCall : MzsRoute
+
+    @Serializable
+    data class Call(
+        val type: String = "video",
+        val autoStart: Boolean = true,
+    ) : MzsRoute
 }

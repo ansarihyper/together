@@ -80,6 +80,8 @@ data class MoviePlayerState(
     val externalSubtitleName: String? = null,
     val syncChipText: String? = null,
     val floatingEmojis: List<FloatingEmoji> = emptyList(),
+    val duckingEnabled: Boolean = true,
+    val isAudioDucked: Boolean = false,
 )
 
 /**
@@ -402,6 +404,38 @@ class MovieSyncController @Inject constructor(
 
     fun setSubtitleSize(size: SubtitleSizeOption) {
         _state.update { it.copy(subtitleSize = size) }
+    }
+
+    fun setDuckingEnabled(enabled: Boolean) {
+        _state.update { it.copy(duckingEnabled = enabled) }
+        if (!enabled) {
+            setAudioDuckingLevel(ducked = false)
+        }
+    }
+
+    fun setAudioDuckingLevel(ducked: Boolean) {
+        val shouldDuck = ducked && _state.value.duckingEnabled
+        _state.update { it.copy(isAudioDucked = shouldDuck) }
+        appScope.launch(Dispatchers.Main.immediate) {
+            exoPlayer?.volume = if (shouldDuck) DUCKED_VOLUME else FULL_VOLUME
+        }
+    }
+
+    /**
+     * When a LiveKit call is running alongside a movie, disable ExoPlayer's automatic audio-focus
+     * pause so talking on the call never interrupts synced movie playback.
+     */
+    fun setCallActive(active: Boolean) {
+        appScope.launch(Dispatchers.Main.immediate) {
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                .build()
+            exoPlayer?.setAudioAttributes(audioAttributes, !active)
+            if (!active) {
+                exoPlayer?.volume = FULL_VOLUME
+            }
+        }
     }
 
     fun selectAudioTrack(option: TrackOption) {
@@ -1105,5 +1139,7 @@ class MovieSyncController @Inject constructor(
         const val HEARTBEAT_INTERVAL_MS = 2_500L
         const val SAVE_POSITION_INTERVAL_MS = 5_000L
         const val CHIP_DURATION_MS = 2_800L
+        const val FULL_VOLUME = 1.0f
+        const val DUCKED_VOLUME = 0.26f
     }
 }

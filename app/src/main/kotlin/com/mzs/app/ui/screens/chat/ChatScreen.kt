@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -120,6 +122,8 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     modifier: Modifier = Modifier,
     bottomBarPadding: Dp = MzsBottomNavReservedHeight,
+    onVoiceCallClick: () -> Unit = {},
+    onVideoCallClick: () -> Unit = {},
     viewModel: ChatViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -187,6 +191,8 @@ fun ChatScreen(
         onReactionTap = { msg, emoji -> viewModel.onToggleReaction(msg, emoji) },
         onRetryMessage = { viewModel.retryMessage(it) },
         onDismissBanner = viewModel::dismissBanner,
+        onVoiceCallClick = onVoiceCallClick,
+        onVideoCallClick = onVideoCallClick,
         modifier = modifier,
     )
 
@@ -308,6 +314,8 @@ fun ChatContent(
     onRetryMessage: (ChatMessage) -> Unit,
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
+    onVoiceCallClick: () -> Unit = {},
+    onVideoCallClick: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val messagesById = remember(uiState.messages) { uiState.messages.associateBy { it.id } }
@@ -344,6 +352,8 @@ fun ChatContent(
                 isOnline = uiState.isPartnerOnline,
                 isTyping = uiState.isPartnerTyping,
                 lastSeenLabel = uiState.partnerLastSeenLabel,
+                onVoiceCallClick = onVoiceCallClick,
+                onVideoCallClick = onVideoCallClick,
             )
         },
     ) { innerPadding ->
@@ -651,6 +661,8 @@ private fun ChatHeaderBar(
     isOnline: Boolean,
     isTyping: Boolean,
     lastSeenLabel: String,
+    onVoiceCallClick: () -> Unit,
+    onVideoCallClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -690,6 +702,22 @@ private fun ChatHeaderBar(
                     isOnline -> MzsOnline
                     else -> MzsTextSecondary
                 },
+            )
+        }
+        IconButton(onClick = onVoiceCallClick) {
+            Icon(
+                imageVector = Icons.Rounded.Call,
+                contentDescription = "Voice call",
+                tint = MzsPrimary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        IconButton(onClick = onVideoCallClick) {
+            Icon(
+                imageVector = Icons.Rounded.Videocam,
+                contentDescription = "Video call",
+                tint = MzsAccent,
+                modifier = Modifier.size(24.dp),
             )
         }
     }
