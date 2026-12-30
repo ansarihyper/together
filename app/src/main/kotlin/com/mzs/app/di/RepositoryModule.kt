@@ -1,14 +1,18 @@
 package com.mzs.app.di
 
+import com.mzs.app.data.local.RecentMoviesDatabase
 import com.mzs.app.data.repository.AppConfigRepositoryImpl
 import com.mzs.app.data.repository.AuthRepositoryImpl
 import com.mzs.app.data.repository.ChatRepositoryImpl
+import com.mzs.app.data.repository.MovieRepositoryImpl
 import com.mzs.app.data.repository.MusicRepositoryImpl
 import com.mzs.app.data.repository.ProfileRepositoryImpl
 import com.mzs.app.data.repository.RoomRepositoryImpl
 import com.mzs.app.domain.repository.AppConfigRepository
 import com.mzs.app.domain.repository.AuthRepository
 import com.mzs.app.domain.repository.ChatRepository
+import com.mzs.app.domain.repository.LocalMovieRepository
+import com.mzs.app.domain.repository.MovieRepository
 import com.mzs.app.domain.repository.MusicRepository
 import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
@@ -57,4 +61,16 @@ abstract class RepositoryModule {
     abstract fun bindMusicRepository(
         impl: MusicRepositoryImpl,
     ): MusicRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMovieRepository(
+        impl: MovieRepositoryImpl,
+    ): MovieRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLocalMovieRepository(
+        impl: RecentMoviesDatabase,
+    ): LocalMovieRepository
 }
