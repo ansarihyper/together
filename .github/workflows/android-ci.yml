@@ -47,18 +47,25 @@ jobs:
               "platform-tools"
           fi
 
-      - name: Create local.properties
+      - name: Create local.properties from GitHub Secrets
         env:
-          SUPABASE_URL_SECRET: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY_SECRET: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          SUPABASE_URL="${SUPABASE_URL_SECRET:-https://ci-dummy.invalid}"
-          SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY_SECRET:-ci-dummy-anon-key}"
+          URL_VALUE="$(printf '%s' "${SUPABASE_URL:-}" | tr -d '\r')"
+          KEY_VALUE="$(printf '%s' "${SUPABASE_ANON_KEY:-}" | tr -d '\r')"
+          if [ -z "$URL_VALUE" ] || [ -z "$KEY_VALUE" ]; then
+            echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY secret is not set; writing dummy values for CI build."
+            URL_VALUE="${URL_VALUE:-https://ci-dummy.invalid}"
+            KEY_VALUE="${KEY_VALUE:-ci-dummy-anon-key}"
+          else
+            echo "Writing SUPABASE_URL and SUPABASE_ANON_KEY from GitHub Actions secrets to local.properties."
+          fi
           {
-            echo "sdk.dir=${SDK_DIR}"
-            echo "SUPABASE_URL=${SUPABASE_URL}"
-            echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}"
+            printf 'sdk.dir=%s\n' "$SDK_DIR"
+            printf 'SUPABASE_URL=%s\n' "$URL_VALUE"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$KEY_VALUE"
           } > local.properties
 
       - name: Make Gradle wrapper executable
