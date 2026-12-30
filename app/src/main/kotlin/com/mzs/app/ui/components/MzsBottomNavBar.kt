@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -37,10 +40,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mzs.app.ui.theme.MZSTheme
+import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
 import com.mzs.app.ui.theme.MzsGradients
 import com.mzs.app.ui.theme.MzsPrimary
@@ -69,6 +75,7 @@ fun MzsBottomNavBar(
     selectedTab: MzsBottomTab,
     onSelectTab: (MzsBottomTab) -> Unit,
     modifier: Modifier = Modifier,
+    chatUnreadCount: Int = 0,
 ) {
     val barShape = RoundedCornerShape(MzsRadii.pill)
 
@@ -100,6 +107,7 @@ fun MzsBottomNavBar(
                 MzsBottomNavItem(
                     tab = tab,
                     selected = tab == selectedTab,
+                    badgeCount = if (tab == MzsBottomTab.Chat) chatUnreadCount else 0,
                     onClick = { onSelectTab(tab) },
                     modifier = Modifier.weight(1f),
                 )
@@ -112,6 +120,7 @@ fun MzsBottomNavBar(
 private fun MzsBottomNavItem(
     tab: MzsBottomTab,
     selected: Boolean,
+    badgeCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -145,12 +154,37 @@ private fun MzsBottomNavItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = contentColor,
-            modifier = Modifier.size(21.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = contentColor,
+                modifier = Modifier.size(21.dp),
+            )
+            if (badgeCount > 0) {
+                val badgeText = if (badgeCount > 9) "9+" else badgeCount.toString()
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 10.dp, y = (-6).dp)
+                        .widthIn(min = 16.dp)
+                        .height(16.dp)
+                        .background(color = if (selected) Color.White else MzsAccent, shape = CircleShape)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 10.sp,
+                        ),
+                        color = if (selected) MzsAccent else Color.White,
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = tab.label,
@@ -169,6 +203,7 @@ private fun MzsBottomNavBarPreview() {
         Surface(color = MzsBackground) {
             MzsBottomNavBar(
                 selectedTab = MzsBottomTab.Home,
+                chatUnreadCount = 3,
                 onSelectTab = {},
             )
         }

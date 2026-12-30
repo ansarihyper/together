@@ -2,6 +2,7 @@ package com.mzs.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.domain.repository.ChatRepository
 import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
 import com.mzs.app.domain.util.TimeFormatUtils
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
     private val profileRepository: ProfileRepository,
+    private val chatRepository: ChatRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -79,6 +81,9 @@ class HomeViewModel @Inject constructor(
                     val days = TimeFormatUtils.daysTogether(membership.room.createdAt)
                     val since = TimeFormatUtils.formatPairedSince(membership.room.createdAt)
                     val lastSeen = TimeFormatUtils.formatLastSeen(partner.lastSeen)
+                    val chatSummary = chatRepository
+                        .getChatSummary(membership.room.id, membership.currentUser.id)
+                        .getOrNull()
 
                     _uiState.update {
                         it.copy(
@@ -94,6 +99,8 @@ class HomeViewModel @Inject constructor(
                             roomCode = membership.room.code,
                             daysTogether = days,
                             pairedSinceLabel = since,
+                            lastMessagePreview = chatSummary?.lastMessagePreview,
+                            unreadChatCount = chatSummary?.unreadCount ?: 0,
                         )
                     }
 

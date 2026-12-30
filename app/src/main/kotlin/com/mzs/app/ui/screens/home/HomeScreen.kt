@@ -368,29 +368,44 @@ fun HomeContent(
                                 }
                             }
 
-                            // 4. Quick actions row: Chat, Video Call
+                            // 4. Quick actions row: Chat (with unread badge & last message preview), Video Call
                             item {
                                 StaggeredEntrance(visible = contentVisible, delayMs = 170) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(horizontal = MzsSpacing.screenHorizontal),
-                                        horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
+                                        verticalArrangement = Arrangement.spacedBy(MzsSpacing.md),
                                     ) {
-                                        QuickActionPill(
-                                            label = "Chat",
-                                            icon = Icons.Rounded.ChatBubbleOutline,
-                                            tint = MzsPrimary,
-                                            onClick = onChatClick,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        QuickActionPill(
-                                            label = "Video Call",
-                                            icon = Icons.Rounded.Videocam,
-                                            tint = MzsAccent,
-                                            onClick = onVideoCallClick,
-                                            modifier = Modifier.weight(1f),
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
+                                        ) {
+                                            QuickActionPill(
+                                                label = "Chat",
+                                                icon = Icons.Rounded.ChatBubbleOutline,
+                                                tint = MzsPrimary,
+                                                badgeCount = uiState.unreadChatCount,
+                                                onClick = onChatClick,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            QuickActionPill(
+                                                label = "Video Call",
+                                                icon = Icons.Rounded.Videocam,
+                                                tint = MzsAccent,
+                                                onClick = onVideoCallClick,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+
+                                        if (!uiState.lastMessagePreview.isNullOrBlank()) {
+                                            LastMessagePreviewStrip(
+                                                partnerName = uiState.partnerName,
+                                                preview = uiState.lastMessagePreview,
+                                                unreadCount = uiState.unreadChatCount,
+                                                onClick = onChatClick,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -676,6 +691,7 @@ private fun QuickActionPill(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    badgeCount: Int = 0,
 ) {
     GlassCard(
         modifier = modifier.height(54.dp),
@@ -701,6 +717,65 @@ private fun QuickActionPill(
                 color = MzsTextPrimary,
                 maxLines = 1,
             )
+            if (badgeCount > 0) {
+                Spacer(modifier = Modifier.width(MzsSpacing.sm))
+                Box(
+                    modifier = Modifier
+                        .height(20.dp)
+                        .clip(CircleShape)
+                        .background(MzsAccent)
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = Color.White,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastMessagePreviewStrip(
+    partnerName: String,
+    preview: String,
+    unreadCount: Int,
+    onClick: () -> Unit,
+) {
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(MzsRadii.field),
+        contentPadding = PaddingValues(horizontal = MzsSpacing.lg, vertical = MzsSpacing.md),
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChatBubbleOutline,
+                contentDescription = null,
+                tint = MzsPrimary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(MzsSpacing.md))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (unreadCount > 0) "$unreadCount new from $partnerName" else "Last message",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (unreadCount > 0) MzsAccent else MzsTextSecondary,
+                )
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MzsTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -913,7 +988,7 @@ private fun RoomDetailRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 960)
+@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 1060)
 @Composable
 private fun HomeScreenPreview() {
     MZSTheme {
@@ -928,6 +1003,8 @@ private fun HomeScreenPreview() {
                 roomCode = "482917",
                 daysTogether = 42L,
                 pairedSinceLabel = "Since Nov 19, 2026",
+                lastMessagePreview = "Starting it right now! 🍿",
+                unreadChatCount = 2,
             ),
             bottomBarPadding = MzsBottomNavReservedHeight,
             onRefresh = {},

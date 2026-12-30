@@ -7,17 +7,24 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -29,6 +36,7 @@ import com.mzs.app.ui.components.MzsBottomNavBar
 import com.mzs.app.ui.components.MzsBottomNavReservedHeight
 import com.mzs.app.ui.components.MzsBottomTab
 import com.mzs.app.ui.navigation.MzsRoute
+import com.mzs.app.ui.screens.chat.ChatScreen
 import com.mzs.app.ui.screens.home.HomeScreen
 import com.mzs.app.ui.screens.placeholder.PlaceholderFeatureScreen
 import com.mzs.app.ui.screens.settings.SettingsScreen
@@ -41,10 +49,12 @@ fun MainScreen(
     onLoggedOut: () -> Unit,
     onUnpaired: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: MainViewModel = hiltViewModel(),
 ) {
     val tabNavController = rememberNavController()
     val backStackEntry by tabNavController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
+    val chatUnreadCount by viewModel.chatUnreadCount.collectAsStateWithLifecycle()
 
     val selectedTab = when {
         destination?.hierarchy?.any { it.hasRoute<MzsRoute.ChatTab>() } == true -> MzsBottomTab.Chat
@@ -53,14 +63,30 @@ fun MainScreen(
         else -> MzsBottomTab.Home
     }
 
-    val showBottomBar = destination == null || MzsBottomTab.entries.any { tab ->
-        val matchesRoute = when (tab) {
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val isTopLevelTab = destination == null || MzsBottomTab.entries.any { tab ->
+        when (tab) {
             MzsBottomTab.Home -> destination.hasRoute<MzsRoute.HomeTab>()
             MzsBottomTab.Chat -> destination.hasRoute<MzsRoute.ChatTab>()
             MzsBottomTab.Together -> destination.hasRoute<MzsRoute.TogetherTab>()
             MzsBottomTab.Settings -> destination.hasRoute<MzsRoute.SettingsTab>()
         }
-        matchesRoute
+    }
+    val showBottomBar = isTopLevelTab && !(selectedTab == MzsBottomTab.Chat && isImeVisible)
+
+    LifecycleResumeEffect(selectedTab) {
+        if (selectedTab != MzsBottomTab.Chat) {
+            viewModel.refreshUnreadCount()
+        }
+        onPauseOrDispose { }
+    }
+
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == MzsBottomTab.Chat) {
+            viewModel.clearUnreadBadge()
+        } else {
+            viewModel.refreshUnreadCount()
+        }
     }
 
     fun navigateToTab(tab: MzsBottomTab) {
@@ -111,13 +137,8 @@ fun MainScreen(
             }
 
             composable<MzsRoute.ChatTab> {
-                PlaceholderFeatureScreen(
-                    title = "Chat",
-                    subtitle = "Messages for two",
-                    description = "Coming in next phase",
-                    icon = Icons.Rounded.ChatBubbleOutline,
-                    accentColor = MzsPrimary,
-                    bottomPadding = MzsBottomNavReservedHeight,
+                ChatScreen(
+                    bottomBarPadding = if (isImeVisible) 0.dp else MzsBottomNavReservedHeight,
                 )
             }
 
@@ -200,6 +221,7 @@ fun MainScreen(
         if (showBottomBar) {
             MzsBottomNavBar(
                 selectedTab = selectedTab,
+                chatUnreadCount = chatUnreadCount,
                 onSelectTab = ::navigateToTab,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )

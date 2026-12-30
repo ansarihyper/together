@@ -15,5 +15,7 @@ data class HomeUiState(
     val roomCode: String = "",
     val daysTogether: Long = 1L,
     val pairedSinceLabel: String? = null,
+    val lastMessagePreview: String? = null,
+    val unreadChatCount: Int = 0,
     val isSheetVisible: Boolean = false,
 )
