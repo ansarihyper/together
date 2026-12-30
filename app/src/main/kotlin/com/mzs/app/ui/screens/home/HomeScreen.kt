@@ -23,15 +23,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,8 +43,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mzs.app.ui.components.GlassCard
@@ -52,7 +58,10 @@ import com.mzs.app.ui.components.PartnerAvatar
 import com.mzs.app.ui.theme.MZSTheme
 import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
+import com.mzs.app.ui.theme.MzsError
 import com.mzs.app.ui.theme.MzsGradients
+import com.mzs.app.ui.theme.MzsOffline
+import com.mzs.app.ui.theme.MzsOnline
 import com.mzs.app.ui.theme.MzsPrimary
 import com.mzs.app.ui.theme.MzsRadii
 import com.mzs.app.ui.theme.MzsSpacing
@@ -62,29 +71,33 @@ import com.mzs.app.ui.theme.MzsTextPrimary
 import com.mzs.app.ui.theme.MzsTextSecondary
 import com.mzs.app.ui.theme.MzsThemeTokens
 
-private data class PlaceholderArtworkCard(
+private data class UpcomingSlotCard(
     val title: String,
     val subtitle: String,
+    val icon: ImageVector,
     val topColor: Color,
     val bottomColor: Color,
 )
 
-private val sampleCards = listOf(
-    PlaceholderArtworkCard(
-        title = "Card Alpha",
-        subtitle = "Poster slot",
+private val upcomingSlots = listOf(
+    UpcomingSlotCard(
+        title = "Listen",
+        subtitle = "Coming soon",
+        icon = Icons.Rounded.MusicNote,
         topColor = Color(0xFF4C1D95),
         bottomColor = Color(0xFF140D2B),
     ),
-    PlaceholderArtworkCard(
-        title = "Card Beta",
-        subtitle = "Poster slot",
+    UpcomingSlotCard(
+        title = "Watch",
+        subtitle = "Coming soon",
+        icon = Icons.Rounded.Movie,
         topColor = Color(0xFF831843),
         bottomColor = Color(0xFF170D28),
     ),
-    PlaceholderArtworkCard(
-        title = "Card Gamma",
-        subtitle = "Poster slot",
+    UpcomingSlotCard(
+        title = "Chat",
+        subtitle = "Coming soon",
+        icon = Icons.Rounded.ChatBubbleOutline,
         topColor = Color(0xFF312E81),
         bottomColor = Color(0xFF0F0A1F),
     ),
@@ -93,61 +106,59 @@ private val sampleCards = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onBackToLogin: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onUnpaired: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    LaunchedEffect(uiState.isUnpairedRedirect) {
+        if (uiState.isUnpairedRedirect) {
+            viewModel.onUnpairedHandled()
+            onUnpaired()
+        }
+    }
+
     HomeContent(
         uiState = uiState,
         onOpenSheet = { viewModel.setSheetVisible(true) },
-        onBackToLogin = onBackToLogin,
+        onOpenSettings = onOpenSettings,
+        onRetry = viewModel::loadHome,
     )
 
     if (uiState.isSheetVisible) {
         MzsBottomSheet(
             onDismissRequest = { viewModel.setSheetVisible(false) },
-            title = "Design Tokens",
-            subtitle = "Phase 1 foundation · no features enabled yet",
+            title = "Room Details",
+            subtitle = "Synced in real time via Supabase Presence",
         ) {
-            DesignTokenRow(label = "Background", value = "#0F0A1F", swatch = MzsBackground)
+            DetailRow(
+                label = "You",
+                value = uiState.currentUserName.ifBlank { "Member" },
+            )
             Spacer(modifier = Modifier.height(MzsSpacing.sm))
-            DesignTokenRow(label = "Surface", value = "#1A1330", swatch = MzsSurface)
+            DetailRow(
+                label = "Partner",
+                value = uiState.partnerName.ifBlank { "Partner" },
+            )
             Spacer(modifier = Modifier.height(MzsSpacing.sm))
-            DesignTokenRow(label = "Primary", value = "#8B5CF6", swatch = MzsPrimary)
+            DetailRow(
+                label = "Presence",
+                value = if (uiState.isPartnerOnline) "Online" else "Offline",
+                dotColor = if (uiState.isPartnerOnline) MzsOnline else MzsOffline,
+            )
             Spacer(modifier = Modifier.height(MzsSpacing.sm))
-            DesignTokenRow(label = "Accent", value = "#EC4899", swatch = MzsAccent)
-            Spacer(modifier = Modifier.height(MzsSpacing.md))
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                containerColor = MzsSurfaceVariant.copy(alpha = 0.65f),
-            ) {
-                Text(
-                    text = "Typography",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Spacer(modifier = Modifier.height(MzsSpacing.xxs))
-                Text(
-                    text = "Headings: Poppins · Body: Inter",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MzsTextSecondary,
-                )
-                Spacer(modifier = Modifier.height(MzsSpacing.md))
-                Text(
-                    text = "Supabase Config",
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Spacer(modifier = Modifier.height(MzsSpacing.xxs))
-                Text(
-                    text = uiState.supabaseHostLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MzsTextSecondary,
-                )
-            }
-            Spacer(modifier = Modifier.height(MzsSpacing.lg))
+            DetailRow(
+                label = "Room code",
+                value = uiState.roomCode.ifBlank { "------" },
+            )
+            Spacer(modifier = Modifier.height(MzsSpacing.xl))
             GradientButton(
-                text = "Done",
-                onClick = { viewModel.setSheetVisible(false) },
+                text = "Open Settings",
+                onClick = {
+                    viewModel.setSheetVisible(false)
+                    onOpenSettings()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -158,140 +169,204 @@ fun HomeScreen(
 fun HomeContent(
     uiState: HomeUiState,
     onOpenSheet: () -> Unit,
-    onBackToLogin: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val subtitle = when {
+        uiState.isLoading -> "Loading room..."
+        uiState.errorMessage != null -> "Offline"
+        uiState.isPartnerOnline -> "${uiState.partnerName} is online"
+        uiState.partnerName.isNotBlank() -> "${uiState.partnerName} is offline"
+        else -> "Private room"
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MzsBackground,
         topBar = {
             MzsTopBar(
                 title = "MZS",
-                subtitle = "Home placeholder",
+                subtitle = subtitle,
                 containerColor = MzsBackground.copy(alpha = 0.85f),
-                showBottomDivider = false,
                 actions = {
-                    MzsTopBarIconButton(onClick = onBackToLogin) {
+                    MzsTopBarIconButton(onClick = onOpenSettings) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Logout,
-                            contentDescription = "Back to Login",
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Settings",
                             tint = MzsTextSecondary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
-                    PartnerAvatar(
-                        displayName = "MZ",
-                        size = 40.dp,
-                        isOnline = true,
-                        showAccentRing = true,
-                        onClick = onOpenSheet,
-                    )
+                    if (uiState.partnerName.isNotBlank()) {
+                        PartnerAvatar(
+                            displayName = uiState.partnerName,
+                            imageUrl = uiState.partnerAvatarUrl,
+                            size = 40.dp,
+                            isOnline = uiState.isPartnerOnline,
+                            showOfflineDot = true,
+                            showAccentRing = uiState.isPartnerOnline,
+                            onClick = onOpenSheet,
+                        )
+                    }
                 },
             )
         },
     ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .consumeWindowInsets(innerPadding),
-            contentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + MzsSpacing.md,
-                bottom = innerPadding.calculateBottomPadding() + MzsSpacing.xxl,
-            ),
-            verticalArrangement = Arrangement.spacedBy(MzsSpacing.xl),
-        ) {
-            // Hero album-art style card (inspired by the visual reference)
-            item {
-                FeaturedArtworkPlaceholderCard(
-                    onActionClick = onOpenSheet,
+        when {
+            uiState.isLoading -> {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MzsSpacing.screenHorizontal),
-                )
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = MzsPrimary, strokeWidth = 3.dp)
+                }
             }
 
-            // Partner avatar & sheet trigger preview
-            item {
-                GlassCard(
+            uiState.errorMessage != null -> {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
+                        .padding(innerPadding)
                         .padding(horizontal = MzsSpacing.screenHorizontal),
-                    onClick = onOpenSheet,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
+                    GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                        contentPadding = PaddingValues(MzsSpacing.xl),
                     ) {
-                        PartnerAvatar(
-                            displayName = "Partner",
-                            size = 50.dp,
-                            isOnline = true,
-                            showAccentRing = true,
-                            cutoutColor = MzsSurface,
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = MzsError,
+                            modifier = Modifier.size(30.dp),
                         )
-                        Spacer(modifier = Modifier.width(MzsSpacing.md))
-                        Column(modifier = Modifier.weight(1f)) {
+                        Spacer(modifier = Modifier.height(MzsSpacing.md))
+                        Text(
+                            text = "Couldn't load Home",
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Spacer(modifier = Modifier.height(MzsSpacing.xs))
+                        Text(
+                            text = uiState.errorMessage,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MzsTextSecondary,
+                        )
+                        Spacer(modifier = Modifier.height(MzsSpacing.xl))
+                        GradientButton(
+                            text = "Retry",
+                            onClick = onRetry,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .consumeWindowInsets(innerPadding),
+                    contentPadding = PaddingValues(
+                        top = innerPadding.calculateTopPadding() + MzsSpacing.md,
+                        bottom = innerPadding.calculateBottomPadding() + MzsSpacing.xxl,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(MzsSpacing.xl),
+                ) {
+                    item {
+                        PairedSpaceHeroCard(
+                            currentUserName = uiState.currentUserName,
+                            currentUserAvatarUrl = uiState.currentUserAvatarUrl,
+                            partnerName = uiState.partnerName,
+                            partnerAvatarUrl = uiState.partnerAvatarUrl,
+                            isPartnerOnline = uiState.isPartnerOnline,
+                            roomCode = uiState.roomCode,
+                            onClick = onOpenSheet,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MzsSpacing.screenHorizontal),
+                        )
+                    }
+
+                    item {
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MzsSpacing.screenHorizontal),
+                            onClick = onOpenSheet,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PartnerAvatar(
+                                    displayName = uiState.partnerName.ifBlank { "Partner" },
+                                    imageUrl = uiState.partnerAvatarUrl,
+                                    size = 50.dp,
+                                    isOnline = uiState.isPartnerOnline,
+                                    showOfflineDot = true,
+                                    showAccentRing = uiState.isPartnerOnline,
+                                    cutoutColor = MzsSurface,
+                                )
+                                Spacer(modifier = Modifier.width(MzsSpacing.md))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = uiState.partnerName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MzsTextPrimary,
+                                    )
+                                    Text(
+                                        text = if (uiState.isPartnerOnline) {
+                                            "Online in your room"
+                                        } else {
+                                            "Currently offline"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (uiState.isPartnerOnline) MzsOnline else MzsTextSecondary,
+                                    )
+                                }
+                                Text(
+                                    text = "Details",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MzsPrimary,
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = MzsSpacing.screenHorizontal),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = "Component Preview",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = "Shared Spaces",
+                                style = MaterialTheme.typography.headlineMedium,
                                 color = MzsTextPrimary,
                             )
                             Text(
-                                text = if (uiState.isSupabaseConfigured) {
-                                    "Supabase keys detected"
-                                } else {
-                                    "Tap to open BottomSheet template"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Next phases",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MzsTextSecondary,
                             )
                         }
                     }
-                }
-            }
 
-            // Section label for poster-style cards
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = MzsSpacing.screenHorizontal),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Card Templates",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MzsTextPrimary,
-                    )
-                    Text(
-                        text = "Phase 1",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MzsPrimary,
-                    )
-                }
-            }
-
-            // Tall rounded album-art / poster style placeholder carousel
-            item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = MzsSpacing.screenHorizontal),
-                    horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
-                ) {
-                    items(sampleCards) { card ->
-                        PosterPlaceholderCard(card = card, onClick = onOpenSheet)
+                    item {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = MzsSpacing.screenHorizontal),
+                            horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
+                        ) {
+                            items(upcomingSlots) { slot ->
+                                UpcomingPosterCard(card = slot)
+                            }
+                        }
                     }
-                }
-            }
-
-            item {
-                Box(modifier = Modifier.padding(horizontal = MzsSpacing.screenHorizontal)) {
-                    GradientButton(
-                        text = "Preview Bottom Sheet",
-                        onClick = onOpenSheet,
-                        leadingIcon = Icons.Rounded.Layers,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                 }
             }
         }
@@ -299,15 +374,21 @@ fun HomeContent(
 }
 
 @Composable
-private fun FeaturedArtworkPlaceholderCard(
-    onActionClick: () -> Unit,
+private fun PairedSpaceHeroCard(
+    currentUserName: String,
+    currentUserAvatarUrl: String?,
+    partnerName: String,
+    partnerAvatarUrl: String?,
+    isPartnerOnline: Boolean,
+    roomCode: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     GlassCard(
         modifier = modifier,
         shape = RoundedCornerShape(MzsRadii.card),
         contentPadding = PaddingValues(MzsSpacing.lg),
-        onClick = onActionClick,
+        onClick = onClick,
     ) {
         Box(
             modifier = Modifier
@@ -316,7 +397,6 @@ private fun FeaturedArtworkPlaceholderCard(
                 .clip(RoundedCornerShape(MzsRadii.albumArt))
                 .background(MzsSurfaceVariant),
         ) {
-            // Minimal abstract dark-violet artwork canvas
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
                     brush = Brush.verticalGradient(
@@ -326,50 +406,83 @@ private fun FeaturedArtworkPlaceholderCard(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(MzsPrimary.copy(alpha = 0.65f), Color.Transparent),
-                        center = Offset(size.width * 0.30f, size.height * 0.32f),
-                        radius = size.minDimension * 0.68f,
+                        center = Offset(size.width * 0.28f, size.height * 0.34f),
+                        radius = size.minDimension * 0.70f,
                     ),
-                    center = Offset(size.width * 0.30f, size.height * 0.32f),
-                    radius = size.minDimension * 0.68f,
+                    center = Offset(size.width * 0.28f, size.height * 0.34f),
+                    radius = size.minDimension * 0.70f,
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(MzsAccent.copy(alpha = 0.48f), Color.Transparent),
-                        center = Offset(size.width * 0.78f, size.height * 0.68f),
-                        radius = size.minDimension * 0.56f,
+                        colors = listOf(MzsAccent.copy(alpha = 0.50f), Color.Transparent),
+                        center = Offset(size.width * 0.76f, size.height * 0.64f),
+                        radius = size.minDimension * 0.58f,
                     ),
-                    center = Offset(size.width * 0.78f, size.height * 0.68f),
-                    radius = size.minDimension * 0.56f,
-                )
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.08f),
-                    radius = size.minDimension * 0.24f,
-                    center = Offset(size.width * 0.5f, size.height * 0.48f),
+                    center = Offset(size.width * 0.76f, size.height * 0.64f),
+                    radius = size.minDimension * 0.58f,
                 )
             }
 
-            // Subtle dark bottom scrim for text contrast
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MzsGradients.artScrim),
             )
 
-            // Center minimal disc ring mark
-            Box(
+            // Live status pill at top-right
+            Row(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(64.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(MzsSpacing.lg)
                     .clip(CircleShape)
-                    .background(MzsBackground.copy(alpha = 0.45f))
-                    .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape),
-                contentAlignment = Alignment.Center,
+                    .background(MzsBackground.copy(alpha = 0.58f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                    .padding(horizontal = MzsSpacing.md, vertical = MzsSpacing.xs + 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = MzsTextPrimary,
-                    modifier = Modifier.size(30.dp),
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (isPartnerOnline) MzsOnline else MzsOffline),
+                )
+                Spacer(modifier = Modifier.width(MzsSpacing.sm))
+                Text(
+                    text = if (isPartnerOnline) "Online" else "Offline",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MzsTextPrimary,
+                )
+            }
+
+            // Side-by-side paired avatars
+            Row(
+                modifier = Modifier.align(Alignment.Center),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(MzsSpacing.lg),
+            ) {
+                PartnerAvatar(
+                    displayName = currentUserName.ifBlank { "You" },
+                    imageUrl = currentUserAvatarUrl,
+                    size = 76.dp,
+                    isOnline = true,
+                    showAccentRing = true,
+                    cutoutColor = Color(0xFF20153C),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(2.dp)
+                        .clip(CircleShape)
+                        .background(MzsGradients.primaryHorizontal),
+                )
+                PartnerAvatar(
+                    displayName = partnerName.ifBlank { "Partner" },
+                    imageUrl = partnerAvatarUrl,
+                    size = 76.dp,
+                    isOnline = isPartnerOnline,
+                    showOfflineDot = true,
+                    showAccentRing = isPartnerOnline,
+                    cutoutColor = Color(0xFF20153C),
                 )
             }
 
@@ -379,36 +492,17 @@ private fun FeaturedArtworkPlaceholderCard(
                     .padding(MzsSpacing.lg),
             ) {
                 Text(
-                    text = "FEATURED SURFACE",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "PAIRED ROOM",
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                     color = MzsTextSecondary,
                 )
                 Spacer(modifier = Modifier.height(MzsSpacing.xxs))
                 Text(
-                    text = "Album-Art Card",
+                    text = "$currentUserName & $partnerName",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MzsTextPrimary,
                 )
             }
-        }
-
-        Spacer(modifier = Modifier.height(MzsSpacing.lg))
-
-        // Minimal thin track bar placeholder (pure visual grammar from reference)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.38f)
-                    .height(3.dp)
-                    .clip(CircleShape)
-                    .background(MzsGradients.primaryHorizontal),
-            )
         }
 
         Spacer(modifier = Modifier.height(MzsSpacing.md))
@@ -419,12 +513,12 @@ private fun FeaturedArtworkPlaceholderCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Placeholder only · Media3 wired",
-                style = MaterialTheme.typography.bodySmall,
+                text = "Room $roomCode",
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MzsTextSecondary,
             )
             Text(
-                text = "Design System",
+                text = "Tap for details",
                 style = MaterialTheme.typography.labelMedium,
                 color = MzsAccent,
             )
@@ -433,17 +527,13 @@ private fun FeaturedArtworkPlaceholderCard(
 }
 
 @Composable
-private fun PosterPlaceholderCard(
-    card: PlaceholderArtworkCard,
-    onClick: () -> Unit,
-) {
+private fun UpcomingPosterCard(card: UpcomingSlotCard) {
     GlassCard(
         modifier = Modifier
-            .width(156.dp)
-            .aspectRatio(0.76f),
+            .width(152.dp)
+            .aspectRatio(0.78f),
         shape = RoundedCornerShape(MzsRadii.albumArt),
         contentPadding = PaddingValues(0.dp),
-        onClick = onClick,
     ) {
         Box(
             modifier = Modifier
@@ -458,6 +548,15 @@ private fun PosterPlaceholderCard(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MzsGradients.artScrim),
+            )
+            Icon(
+                imageVector = card.icon,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(MzsSpacing.md)
+                    .size(22.dp),
             )
             Column(
                 modifier = Modifier
@@ -480,10 +579,10 @@ private fun PosterPlaceholderCard(
 }
 
 @Composable
-private fun DesignTokenRow(
+private fun DetailRow(
     label: String,
     value: String,
-    swatch: Color,
+    dotColor: Color? = null,
 ) {
     Row(
         modifier = Modifier
@@ -495,26 +594,27 @@ private fun DesignTokenRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MzsTextSecondary,
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(swatch)
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
-            )
-            Spacer(modifier = Modifier.width(MzsSpacing.md))
+            if (dotColor != null) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                Spacer(modifier = Modifier.width(MzsSpacing.sm))
+            }
             Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
                 color = MzsTextPrimary,
             )
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            color = MzsTextSecondary,
-        )
     }
 }
 
@@ -524,11 +624,15 @@ private fun HomeScreenPreview() {
     MZSTheme {
         HomeContent(
             uiState = HomeUiState(
-                isSupabaseConfigured = false,
-                supabaseHostLabel = "Not configured",
+                isLoading = false,
+                currentUserName = "Alex",
+                partnerName = "Maya",
+                roomCode = "482917",
+                isPartnerOnline = true,
             ),
             onOpenSheet = {},
-            onBackToLogin = {},
+            onOpenSettings = {},
+            onRetry = {},
         )
     }
 }

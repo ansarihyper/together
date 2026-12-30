@@ -17,7 +17,15 @@ import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.realtime
 import io.ktor.client.engine.okhttp.OkHttp
 import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -26,6 +34,12 @@ object SupabaseModule {
     private const val TAG = "SupabaseModule"
     private const val UNCONFIGURED_URL = "https://unconfigured.invalid"
     private const val UNCONFIGURED_KEY = "unconfigured"
+
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun provideApplicationScope(): CoroutineScope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Provides
     @Singleton
@@ -60,7 +74,11 @@ object SupabaseModule {
                     pingInterval(20, TimeUnit.SECONDS)
                 }
             }
-            install(Auth)
+            install(Auth) {
+                autoLoadFromStorage = true
+                autoSaveToStorage = true
+                alwaysAutoRefresh = true
+            }
             install(Postgrest)
             install(Realtime)
         }

@@ -13,6 +13,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.mzs.app.ui.screens.home.HomeScreen
 import com.mzs.app.ui.screens.login.LoginScreen
+import com.mzs.app.ui.screens.pair.PairScreen
+import com.mzs.app.ui.screens.settings.SettingsScreen
+import com.mzs.app.ui.screens.splash.SplashDestination
 import com.mzs.app.ui.screens.splash.SplashScreen
 
 @Composable
@@ -46,8 +49,13 @@ fun MzsNavHost(
             exitTransition = { fadeOut(tween(340)) },
         ) {
             SplashScreen(
-                onNavigateToLogin = {
-                    navController.navigate(MzsRoute.Login) {
+                onNavigate = { destination ->
+                    val target = when (destination) {
+                        SplashDestination.Login -> MzsRoute.Login
+                        SplashDestination.Pair -> MzsRoute.Pair
+                        SplashDestination.Home -> MzsRoute.Home
+                    }
+                    navController.navigate(target) {
                         popUpTo(MzsRoute.Splash) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -57,9 +65,26 @@ fun MzsNavHost(
 
         composable<MzsRoute.Login> {
             LoginScreen(
-                onContinueToHome = {
-                    navController.navigate(MzsRoute.Home) {
+                onAuthenticated = { isPaired ->
+                    val target = if (isPaired) MzsRoute.Home else MzsRoute.Pair
+                    navController.navigate(target) {
                         popUpTo(MzsRoute.Login) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable<MzsRoute.Pair> {
+            PairScreen(
+                onPaired = {
+                    navController.navigate(MzsRoute.Home) {
+                        popUpTo(MzsRoute.Pair) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSettings = {
+                    navController.navigate(MzsRoute.Settings) {
                         launchSingleTop = true
                     }
                 },
@@ -68,9 +93,32 @@ fun MzsNavHost(
 
         composable<MzsRoute.Home> {
             HomeScreen(
-                onBackToLogin = {
-                    navController.navigate(MzsRoute.Login) {
+                onOpenSettings = {
+                    navController.navigate(MzsRoute.Settings) {
+                        launchSingleTop = true
+                    }
+                },
+                onUnpaired = {
+                    navController.navigate(MzsRoute.Pair) {
                         popUpTo(MzsRoute.Home) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+
+        composable<MzsRoute.Settings> {
+            SettingsScreen(
+                onBackClick = { navController.popBackStack() },
+                onLoggedOut = {
+                    navController.navigate(MzsRoute.Login) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onUnpaired = {
+                    navController.navigate(MzsRoute.Pair) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 },

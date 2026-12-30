@@ -10,5 +10,11 @@ sealed interface MzsRoute {
     data object Login : MzsRoute
 
     @Serializable
+    data object Pair : MzsRoute
+
+    @Serializable
     data object Home : MzsRoute
+
+    @Serializable
+    data object Settings : MzsRoute
 }

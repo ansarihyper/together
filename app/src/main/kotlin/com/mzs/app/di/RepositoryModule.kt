@@ -1,7 +1,11 @@
 package com.mzs.app.di
 
 import com.mzs.app.data.repository.AppConfigRepositoryImpl
+import com.mzs.app.data.repository.AuthRepositoryImpl
+import com.mzs.app.data.repository.RoomRepositoryImpl
 import com.mzs.app.domain.repository.AppConfigRepository
+import com.mzs.app.domain.repository.AuthRepository
+import com.mzs.app.domain.repository.RoomRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +21,16 @@ abstract class RepositoryModule {
     abstract fun bindAppConfigRepository(
         impl: AppConfigRepositoryImpl,
     ): AppConfigRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(
+        impl: AuthRepositoryImpl,
+    ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRoomRepository(
+        impl: RoomRepositoryImpl,
+    ): RoomRepository
 }

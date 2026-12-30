@@ -51,15 +51,13 @@ import com.mzs.app.ui.theme.MzsThemeTokens
 
 @Composable
 fun SplashScreen(
-    onNavigateToLogin: () -> Unit,
+    onNavigate: (SplashDestination) -> Unit,
     viewModel: SplashViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(uiState.isReady) {
-        if (uiState.isReady) {
-            onNavigateToLogin()
-        }
+    LaunchedEffect(uiState.destination) {
+        uiState.destination?.let(onNavigate)
     }
 
     SplashContent()
@@ -88,7 +86,6 @@ fun SplashContent(
             .fillMaxSize()
             .background(MzsBackground),
     ) {
-        // Subtle ambient violet/pink glow behind emblem
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
@@ -130,14 +127,14 @@ fun SplashContent(
             )
             Spacer(modifier = Modifier.height(MzsSpacing.sm))
             Text(
-                text = "Phase 1 · Design System",
+                text = "Private space for two",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MzsTextSecondary,
             )
         }
 
         Text(
-            text = "DARK · MINIMAL",
+            text = "CHECKING SESSION",
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
             color = MzsThemeTokens.colors.textTertiary,
             modifier = Modifier
