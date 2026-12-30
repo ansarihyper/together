@@ -2,9 +2,13 @@ package com.mzs.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.data.media.MovieSyncController
 import com.mzs.app.data.media.MusicSyncController
+import com.mzs.app.domain.model.MovieFileInfo
+import com.mzs.app.domain.model.RecentMovie
 import com.mzs.app.domain.model.Song
 import com.mzs.app.domain.repository.ChatRepository
+import com.mzs.app.domain.repository.LocalMovieRepository
 import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
 import com.mzs.app.domain.util.TimeFormatUtils
@@ -27,6 +31,8 @@ class HomeViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val chatRepository: ChatRepository,
     private val musicSyncController: MusicSyncController,
+    private val movieSyncController: MovieSyncController,
+    private val localMovieRepository: LocalMovieRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -37,6 +43,15 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadHome(isRefresh = false, silent = false)
+        viewModelScope.launch {
+            localMovieRepository.getRecentMovies()
+            localMovieRepository.observeRecentMovies()
+                .map { it.take(MAX_RECENT_MOVIES) }
+                .distinctUntilChanged()
+                .collect { movies ->
+                    _uiState.update { it.copy(recentMovies = movies) }
+                }
+        }
         viewModelScope.launch {
             musicSyncController.state
                 .map { it.songs.take(MAX_RECENT_SONGS) }
@@ -149,6 +164,19 @@ class HomeViewModel @Inject constructor(
         musicSyncController.playSong(song)
     }
 
+    fun resumeMovie(movie: RecentMovie) {
+        movieSyncController.ensureInitialized()
+        movieSyncController.selectLocalMovie(
+            file = MovieFileInfo(
+                uriString = movie.uriString,
+                fileName = movie.fileName,
+                fileSize = movie.fileSize,
+                durationMs = movie.durationMs,
+            ),
+            resumeFromMs = movie.lastPositionMs,
+        )
+    }
+
     fun setSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(isSheetVisible = visible) }
     }
@@ -196,6 +224,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private companion object {
+        const val MAX_RECENT_MOVIES = 8
         const val MAX_RECENT_SONGS = 10
     }
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +35,8 @@ import com.mzs.app.ui.components.MzsBottomTab
 import com.mzs.app.ui.navigation.MzsRoute
 import com.mzs.app.ui.screens.chat.ChatScreen
 import com.mzs.app.ui.screens.home.HomeScreen
+import com.mzs.app.ui.screens.movie.MovieHubScreen
+import com.mzs.app.ui.screens.movie.MoviePlayerScreen
 import com.mzs.app.ui.screens.music.MusicLibraryScreen
 import com.mzs.app.ui.screens.music.NowPlayingScreen
 import com.mzs.app.ui.screens.music.TogetherHubScreen
@@ -123,7 +124,10 @@ fun MainScreen(
                 HomeScreen(
                     bottomBarPadding = MzsBottomNavReservedHeight,
                     onWatchMovieClick = {
-                        tabNavController.navigate(MzsRoute.WatchMovie) { launchSingleTop = true }
+                        tabNavController.navigate(MzsRoute.MovieHub) { launchSingleTop = true }
+                    },
+                    onOpenMoviePlayer = {
+                        tabNavController.navigate(MzsRoute.MoviePlayer) { launchSingleTop = true }
                     },
                     onListenMusicClick = {
                         tabNavController.navigate(MzsRoute.NowPlaying) { launchSingleTop = true }
@@ -151,7 +155,7 @@ fun MainScreen(
                         tabNavController.navigate(MzsRoute.MusicLibrary) { launchSingleTop = true }
                     },
                     onOpenWatchMovie = {
-                        tabNavController.navigate(MzsRoute.WatchMovie) { launchSingleTop = true }
+                        tabNavController.navigate(MzsRoute.MovieHub) { launchSingleTop = true }
                     },
                     bottomBarPadding = MzsBottomNavReservedHeight,
                 )
@@ -175,12 +179,35 @@ fun MainScreen(
                     fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
                 },
             ) {
-                PlaceholderFeatureScreen(
-                    title = "Watch Movie",
-                    subtitle = "Watch together",
-                    description = "Coming in next phase",
-                    icon = Icons.Rounded.Movie,
-                    accentColor = MzsAccent,
+                MovieHubScreen(
+                    onBackClick = { tabNavController.popBackStack() },
+                    onOpenPlayer = {
+                        tabNavController.navigate(MzsRoute.MoviePlayer) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            composable<MzsRoute.MovieHub>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                MovieHubScreen(
+                    onBackClick = { tabNavController.popBackStack() },
+                    onOpenPlayer = {
+                        tabNavController.navigate(MzsRoute.MoviePlayer) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            composable<MzsRoute.MoviePlayer>(
+                enterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(200)) },
+            ) {
+                MoviePlayerScreen(
                     onBackClick = { tabNavController.popBackStack() },
                 )
             }

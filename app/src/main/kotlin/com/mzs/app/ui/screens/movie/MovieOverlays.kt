@@ -312,12 +312,12 @@ fun MovieChatSidePanel(
         ) {
             BasicTextField(
                 value = uiState.messageInput,
-                onValueChange = chatViewModel::onInputChanged,
+                onValueChange = chatViewModel::onMessageInputChange,
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall.copy(color = MzsTextPrimary),
                 cursorBrush = SolidColor(MzsAccent),
                 modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
+                decorationBox = { innerTextField ->
                     if (uiState.messageInput.isEmpty()) {
                         Text(
                             text = "Whisper to ${uiState.partnerName}...",
@@ -326,11 +326,11 @@ fun MovieChatSidePanel(
                             maxLines = 1,
                         )
                     }
-                    inner()
+                    innerTextField()
                 },
             )
             IconButton(
-                onClick = chatViewModel::sendTextMessage,
+                onClick = chatViewModel::onSendTextClick,
                 enabled = uiState.messageInput.isNotBlank(),
                 modifier = Modifier
                     .size(34.dp)

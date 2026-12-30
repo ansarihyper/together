@@ -37,6 +37,12 @@ sealed interface MzsRoute {
     data object WatchMovie : MzsRoute
 
     @Serializable
+    data object MovieHub : MzsRoute
+
+    @Serializable
+    data object MoviePlayer : MzsRoute
+
+    @Serializable
     data object ListenMusic : MzsRoute
 
     @Serializable

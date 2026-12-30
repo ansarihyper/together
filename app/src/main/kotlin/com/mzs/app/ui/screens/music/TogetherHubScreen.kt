@@ -299,7 +299,7 @@ fun TogetherHubScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = "Watch Movie", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "Coming in next phase",
+                                    text = "Local files · synced playback",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MzsTextSecondary,
                                 )

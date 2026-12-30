@@ -37,10 +37,12 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -69,7 +71,9 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mzs.app.domain.model.RecentMovie
 import com.mzs.app.domain.model.Song
+import com.mzs.app.domain.util.MovieSyncMath
 import com.mzs.app.domain.util.MusicSyncMath
 import com.mzs.app.ui.components.GlassCard
 import com.mzs.app.ui.components.GradientButton
@@ -103,6 +107,7 @@ fun HomeScreen(
     onVideoCallClick: () -> Unit,
     onUnpaired: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMoviePlayer: () -> Unit = onWatchMovieClick,
     bottomBarPadding: Dp = MzsBottomNavReservedHeight,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -127,6 +132,10 @@ fun HomeScreen(
         onRetry = viewModel::retry,
         onOpenDetails = { viewModel.setSheetVisible(true) },
         onWatchMovieClick = onWatchMovieClick,
+        onResumeMovieClick = { movie ->
+            viewModel.resumeMovie(movie)
+            onOpenMoviePlayer()
+        },
         onListenMusicClick = onListenMusicClick,
         onSongClick = { song ->
             viewModel.playSong(song)
@@ -178,6 +187,7 @@ fun HomeContent(
     onRetry: () -> Unit,
     onOpenDetails: () -> Unit,
     onWatchMovieClick: () -> Unit,
+    onResumeMovieClick: (RecentMovie) -> Unit = {},
     onListenMusicClick: () -> Unit,
     onSongClick: (Song) -> Unit = {},
     onChatClick: () -> Unit,
@@ -433,27 +443,34 @@ fun HomeContent(
                                 }
                             }
 
-                            // 6. Continue watching (empty state horizontal list)
+                            // 6. Continue watching (real recent movies from local DB or empty state)
                             item {
                                 StaggeredEntrance(visible = contentVisible, delayMs = 270) {
-                                    EmptyMediaSection(
-                                        title = "Continue watching",
-                                        items = listOf(
-                                            EmptySlotItem(
-                                                title = "Nothing playing yet",
-                                                subtitle = "Movies watched together show here",
-                                                icon = Icons.Rounded.Movie,
-                                                accent = MzsAccent,
+                                    if (uiState.recentMovies.isNotEmpty()) {
+                                        ContinueWatchingSection(
+                                            movies = uiState.recentMovies,
+                                            onMovieClick = onResumeMovieClick,
+                                        )
+                                    } else {
+                                        EmptyMediaSection(
+                                            title = "Continue watching",
+                                            items = listOf(
+                                                EmptySlotItem(
+                                                    title = "Nothing playing yet",
+                                                    subtitle = "Pick a local movie to sync",
+                                                    icon = Icons.Rounded.Movie,
+                                                    accent = MzsAccent,
+                                                ),
+                                                EmptySlotItem(
+                                                    title = "Resume anytime",
+                                                    subtitle = "Saved on this device",
+                                                    icon = Icons.Rounded.PlayArrow,
+                                                    accent = MzsPrimary,
+                                                ),
                                             ),
-                                            EmptySlotItem(
-                                                title = "Queue is empty",
-                                                subtitle = "Coming in next phase",
-                                                icon = Icons.Rounded.Videocam,
-                                                accent = MzsPrimary,
-                                            ),
-                                        ),
-                                        onCardClick = onWatchMovieClick,
-                                    )
+                                            onCardClick = onWatchMovieClick,
+                                        )
+                                    }
                                 }
                             }
 
@@ -890,6 +907,86 @@ private data class EmptySlotItem(
 )
 
 @Composable
+private fun ContinueWatchingSection(
+    movies: List<RecentMovie>,
+    onMovieClick: (RecentMovie) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(MzsSpacing.md)) {
+        Text(
+            text = "Continue watching",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MzsTextPrimary,
+            modifier = Modifier.padding(horizontal = MzsSpacing.screenHorizontal),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = MzsSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
+        ) {
+            items(items = movies, key = { it.uriString }) { movie ->
+                GlassCard(
+                    modifier = Modifier
+                        .width(268.dp)
+                        .height(106.dp),
+                    shape = RoundedCornerShape(MzsRadii.albumArt),
+                    contentPadding = PaddingValues(MzsSpacing.md),
+                    onClick = { onMovieClick(movie) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MzsAccent.copy(alpha = 0.16f))
+                                .border(1.dp, MzsAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = "Resume movie",
+                                tint = MzsAccent,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(MzsSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = movie.fileName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MzsTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${MovieSyncMath.formatMovieTime(movie.lastPositionMs)} / ${MovieSyncMath.formatMovieTime(movie.durationMs)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = MzsTextSecondary,
+                                maxLines = 1,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { movie.progressFraction },
+                                color = MzsAccent,
+                                trackColor = MzsSurfaceVariant,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(CircleShape),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecentlyPlayedSongsSection(
     songs: List<Song>,
     onSongClick: (Song) -> Unit,
@@ -1117,6 +1214,16 @@ private fun HomeScreenWithSongsPreview() {
                 pairedSinceLabel = "Since Nov 19, 2026",
                 lastMessagePreview = "Starting it right now! 🍿",
                 unreadChatCount = 2,
+                recentMovies = listOf(
+                    RecentMovie(
+                        uriString = "content://movie/1",
+                        fileName = "Interstellar.2014.1080p.mkv",
+                        fileSize = 2_450_000_000L,
+                        durationMs = 10_140_000L,
+                        lastPositionMs = 3_420_000L,
+                        lastPlayedAtMs = 1L,
+                    ),
+                ),
                 recentSongs = listOf(
                     Song("s1", "r1", "u1", "Particles", "Nothing But Thieves", audioPath = "a1", durationMs = 236_000L),
                     Song("s2", "r1", "u2", "Midnight City", "M83", audioPath = "a2", durationMs = 243_000L),
