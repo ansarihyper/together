@@ -1,5 +1,7 @@
 package com.mzs.app.ui.screens.settings
 
+import com.mzs.app.domain.model.VideoQualityPreset
+
 sealed interface SettingsEvent {
     data object LoggedOut : SettingsEvent
     data object Unpaired : SettingsEvent
@@ -14,12 +16,19 @@ data class SettingsUiState(
     val partnerName: String? = null,
     val roomCode: String? = null,
     val hasRoom: Boolean = false,
+    val notifyChat: Boolean = true,
+    val notifyCalls: Boolean = true,
+    val notifyMedia: Boolean = true,
+    val videoQuality: VideoQualityPreset = VideoQualityPreset.AUTO,
+    val autoDuckingEnabled: Boolean = true,
+    val hapticsEnabled: Boolean = true,
     val isSavingName: Boolean = false,
     val isUploadingAvatar: Boolean = false,
     val isUnpairing: Boolean = false,
     val isLoggingOut: Boolean = false,
     val showUnpairSheet: Boolean = false,
     val showLogoutSheet: Boolean = false,
+    val showAboutSheet: Boolean = false,
     val nameError: String? = null,
     val successMessage: String? = null,
     val errorMessage: String? = null,

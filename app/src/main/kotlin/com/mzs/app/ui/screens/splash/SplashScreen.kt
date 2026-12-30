@@ -31,9 +31,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -76,8 +73,8 @@ fun SplashContent(
         label = "splashAlpha",
     )
     val scale by animateFloatAsState(
-        targetValue = if (visible) 1f else 0.90f,
-        animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+        targetValue = if (visible) 1f else 0.88f,
+        animationSpec = tween(durationMillis = 760, easing = FastOutSlowInEasing),
         label = "splashScale",
     )
 
@@ -89,21 +86,21 @@ fun SplashContent(
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(MzsPrimary.copy(alpha = 0.28f), Color.Transparent),
-                    center = Offset(size.width * 0.35f, size.height * 0.38f),
-                    radius = size.minDimension * 0.72f,
+                    colors = listOf(MzsPrimary.copy(alpha = 0.30f), Color.Transparent),
+                    center = Offset(size.width * 0.34f, size.height * 0.38f),
+                    radius = size.minDimension * 0.74f,
                 ),
-                center = Offset(size.width * 0.35f, size.height * 0.38f),
-                radius = size.minDimension * 0.72f,
+                center = Offset(size.width * 0.34f, size.height * 0.38f),
+                radius = size.minDimension * 0.74f,
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(MzsAccent.copy(alpha = 0.16f), Color.Transparent),
-                    center = Offset(size.width * 0.72f, size.height * 0.56f),
-                    radius = size.minDimension * 0.56f,
+                    colors = listOf(MzsAccent.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(size.width * 0.70f, size.height * 0.56f),
+                    radius = size.minDimension * 0.58f,
                 ),
-                center = Offset(size.width * 0.72f, size.height * 0.56f),
-                radius = size.minDimension * 0.56f,
+                center = Offset(size.width * 0.70f, size.height * 0.56f),
+                radius = size.minDimension * 0.58f,
             )
         }
 
@@ -118,23 +115,23 @@ fun SplashContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            MzsBrandMark(modifier = Modifier.size(92.dp))
+            MzsBrandMark(modifier = Modifier.size(104.dp))
             Spacer(modifier = Modifier.height(MzsSpacing.xl))
             Text(
                 text = "MZS",
-                style = MaterialTheme.typography.displayLarge.copy(letterSpacing = 6.sp),
+                style = MaterialTheme.typography.displayLarge.copy(letterSpacing = 7.sp),
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            Spacer(modifier = Modifier.height(MzsSpacing.sm))
+            Spacer(modifier = Modifier.height(MzsSpacing.xs))
             Text(
-                text = "Private space for two",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Watch. Listen. Together.",
+                style = MaterialTheme.typography.titleSmall.copy(letterSpacing = 0.6.sp),
                 color = MzsTextSecondary,
             )
         }
 
         Text(
-            text = "CHECKING SESSION",
+            text = "PRIVATE SPACE FOR TWO",
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 2.sp),
             color = MzsThemeTokens.colors.textTertiary,
             modifier = Modifier
@@ -145,6 +142,10 @@ fun SplashContent(
     }
 }
 
+/**
+ * MZS brand mark: two overlapping circles with a uniting white heart,
+ * rendered with a purple (#8B5CF6) to pink (#EC4899) gradient.
+ */
 @Composable
 internal fun MzsBrandMark(
     modifier: Modifier = Modifier,
@@ -156,30 +157,44 @@ internal fun MzsBrandMark(
             .border(width = 1.dp, brush = MzsGradients.glassBorder, shape = CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(22.dp)) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(18.dp)) {
             val w = size.width
             val h = size.height
-            val path = Path().apply {
-                moveTo(0f, h * 0.88f)
-                lineTo(0f, h * 0.16f)
-                lineTo(w * 0.5f, h * 0.62f)
-                lineTo(w, h * 0.16f)
-                lineTo(w, h * 0.88f)
-            }
-            drawPath(
-                path = path,
-                brush = MzsGradients.primaryDiagonal,
-                style = Stroke(
-                    width = w * 0.16f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
+            val cy = h * 0.5f
+            val r = minOf(w, h) * 0.30f
+
+            // Left overlapping circle (purple -> violet)
             drawCircle(
-                color = MzsAccent,
-                radius = w * 0.085f,
-                center = Offset(w * 0.5f, h * 0.12f),
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF8B5CF6), Color(0xFFA855F7)),
+                    start = Offset(w * 0.1f, cy - r),
+                    end = Offset(w * 0.62f, cy + r),
+                ),
+                radius = r,
+                center = Offset(w * 0.36f, cy),
+                alpha = 0.92f,
             )
+            // Right overlapping circle (magenta -> pink)
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFC026D3), Color(0xFFEC4899)),
+                    start = Offset(w * 0.38f, cy - r),
+                    end = Offset(w * 0.9f, cy + r),
+                ),
+                radius = r,
+                center = Offset(w * 0.64f, cy),
+                alpha = 0.88f,
+            )
+            // Centered white heart uniting both halves
+            val heart = Path().apply {
+                val hx = w * 0.5f
+                val hy = cy + h * 0.015f
+                moveTo(hx, hy + r * 0.55f)
+                cubicTo(hx - r * 0.95f, hy + r * 0.02f, hx - r * 0.78f, hy - r * 0.68f, hx, hy - r * 0.22f)
+                cubicTo(hx + r * 0.78f, hy - r * 0.68f, hx + r * 0.95f, hy + r * 0.02f, hx, hy + r * 0.55f)
+                close()
+            }
+            drawPath(path = heart, color = Color.White)
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.mzs.app.domain.model.CallPhase
 import com.mzs.app.domain.model.CallType
+import com.mzs.app.domain.util.NotificationRouteHelper
 import com.mzs.app.ui.components.MzsBottomNavBar
 import com.mzs.app.ui.components.MzsBottomNavReservedHeight
 import com.mzs.app.ui.components.MzsBottomTab
@@ -64,6 +65,7 @@ fun MainScreen(
     val destination = backStackEntry?.destination
     val chatUnreadCount by viewModel.chatUnreadCount.collectAsStateWithLifecycle()
     val callState by callViewModel.callState.collectAsStateWithLifecycle()
+    val pendingNotificationRoute by viewModel.pendingNotificationRoute.collectAsStateWithLifecycle()
 
     val selectedTab = when {
         destination?.hierarchy?.any { it.hasRoute<MzsRoute.ChatTab>() } == true -> MzsBottomTab.Chat
@@ -90,7 +92,19 @@ fun MainScreen(
         onPauseOrDispose { }
     }
 
-    LaunchedEffect(selectedTab) {
+    LaunchedEffect(selectedTab, destination) {
+        val screenKey = when {
+            destination?.hasRoute<MzsRoute.Call>() == true || destination?.hasRoute<MzsRoute.VideoCall>() == true ->
+                NotificationRouteHelper.SCREEN_CALL
+            destination?.hasRoute<MzsRoute.MoviePlayer>() == true || destination?.hasRoute<MzsRoute.MovieHub>() == true ->
+                NotificationRouteHelper.SCREEN_MOVIE
+            destination?.hasRoute<MzsRoute.NowPlaying>() == true || destination?.hasRoute<MzsRoute.MusicLibrary>() == true ->
+                NotificationRouteHelper.SCREEN_MUSIC
+            selectedTab == MzsBottomTab.Chat -> NotificationRouteHelper.SCREEN_CHAT
+            selectedTab == MzsBottomTab.Settings -> NotificationRouteHelper.SCREEN_SETTINGS
+            else -> NotificationRouteHelper.SCREEN_HOME
+        }
+        viewModel.setActiveScreen(screenKey)
         if (selectedTab == MzsBottomTab.Chat) {
             viewModel.clearUnreadBadge()
         } else {
@@ -111,6 +125,21 @@ fun MainScreen(
             }
             launchSingleTop = true
             restoreState = true
+        }
+    }
+
+    LaunchedEffect(pendingNotificationRoute) {
+        val route = pendingNotificationRoute ?: return@LaunchedEffect
+        viewModel.consumePendingNotificationRoute()
+        when (route) {
+            NotificationRouteHelper.ROUTE_CHAT -> navigateToTab(MzsBottomTab.Chat)
+            NotificationRouteHelper.ROUTE_MOVIE -> tabNavController.navigate(MzsRoute.MovieHub) { launchSingleTop = true }
+            NotificationRouteHelper.ROUTE_MUSIC -> tabNavController.navigate(MzsRoute.NowPlaying) { launchSingleTop = true }
+            NotificationRouteHelper.ROUTE_INCOMING_CALL -> {
+                tabNavController.navigate(
+                    MzsRoute.Call(type = callState.callType.wireValue, autoStart = false),
+                ) { launchSingleTop = true }
+            }
         }
     }
 

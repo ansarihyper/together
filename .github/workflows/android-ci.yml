@@ -77,6 +77,17 @@ jobs:
             printf 'LIVEKIT_URL=%s\n' "$LK_URL_VALUE"
           } > local.properties
 
+      - name: Decode google-services.json from GitHub Secret (optional)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n' | base64 --decode > app/google-services.json
+            echo "Wrote app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 secret is not set; building without google-services plugin."
+          fi
+
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 

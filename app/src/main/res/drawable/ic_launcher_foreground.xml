@@ -5,25 +5,40 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Stylized minimalist M ribbon mark representing MZS -->
+    <!-- Left overlapping circle/heart lobe (purple to pink) -->
     <path
-        android:pathData="M31,72 L31,37 L54,58 L77,37 L77,72"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="8.5">
-        <aapt:attr name="android:strokeColor">
+        android:pathData="M45,35 A19,19 0 1,1 44.9,35 Z"
+        android:fillAlpha="0.92">
+        <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="77"
-                android:endY="72"
-                android:startX="31"
-                android:startY="37"
-                android:type="linear">
-                <item android:color="#8B5CF6" android:offset="0" />
-                <item android:color="#EC4899" android:offset="1" />
+                android:type="linear"
+                android:startX="26"
+                android:startY="35"
+                android:endX="64"
+                android:endY="73">
+                <item android:color="#FF8B5CF6" android:offset="0.0" />
+                <item android:color="#FFA855F7" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
+    <!-- Right overlapping circle/heart lobe (violet to pink) -->
     <path
-        android:fillColor="#EC4899"
-        android:pathData="M54,32a3.5,3.5 0 1,1 0,7a3.5,3.5 0 1,1 0,-7" />
+        android:pathData="M63,35 A19,19 0 1,1 62.9,35 Z"
+        android:fillAlpha="0.88">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="44"
+                android:startY="35"
+                android:endX="82"
+                android:endY="73">
+                <item android:color="#FFC026D3" android:offset="0.0" />
+                <item android:color="#FFEC4899" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Crisp inner white heart joining both circles -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,67 C54,67 43,59.5 43,52 C43,48.5 45.8,46 49,46 C51.2,46 53.1,47.2 54,48.8 C54.9,47.2 56.8,46 59,46 C62.2,46 65,48.5 65,52 C65,59.5 54,67 54,67 Z" />
 </vector>

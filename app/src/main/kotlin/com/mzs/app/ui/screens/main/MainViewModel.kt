@@ -2,6 +2,7 @@ package com.mzs.app.ui.screens.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.data.remote.ForegroundScreenTracker
 import com.mzs.app.domain.repository.ChatRepository
 import com.mzs.app.domain.repository.RoomRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,13 +16,24 @@ import kotlinx.coroutines.launch
 class MainViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
     private val chatRepository: ChatRepository,
+    private val foregroundScreenTracker: ForegroundScreenTracker,
 ) : ViewModel() {
 
     private val _chatUnreadCount = MutableStateFlow(0)
     val chatUnreadCount: StateFlow<Int> = _chatUnreadCount.asStateFlow()
 
+    val pendingNotificationRoute: StateFlow<String?> = foregroundScreenTracker.pendingRoute
+
     init {
         refreshUnreadCount()
+    }
+
+    fun setActiveScreen(screen: String) {
+        foregroundScreenTracker.setActiveScreen(screen)
+    }
+
+    fun consumePendingNotificationRoute() {
+        foregroundScreenTracker.consumePendingRoute()
     }
 
     fun refreshUnreadCount() {

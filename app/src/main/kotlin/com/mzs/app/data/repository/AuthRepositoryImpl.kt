@@ -7,6 +7,7 @@ import com.mzs.app.di.ApplicationScope
 import com.mzs.app.domain.model.AuthSessionState
 import com.mzs.app.domain.model.SignUpResult
 import com.mzs.app.domain.repository.AuthRepository
+import com.mzs.app.domain.repository.PushRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -28,6 +29,7 @@ import kotlinx.serialization.json.put
 class AuthRepositoryImpl @Inject constructor(
     private val supabaseConfig: SupabaseConfig,
     private val supabaseClientProvider: Provider<SupabaseClient>,
+    private val pushRepository: PushRepository,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) : AuthRepository {
 
@@ -79,6 +81,7 @@ class AuthRepositoryImpl @Inject constructor(
                 this.email = email.trim()
                 this.password = password
             }
+            applicationScope.launch { pushRepository.refreshAndSyncCurrentToken() }
         }.fold(
             onSuccess = { Result.success(Unit) },
             onFailure = { err ->
@@ -112,6 +115,7 @@ class AuthRepositoryImpl @Inject constructor(
                 }
             }
             if (auth.currentSessionOrNull() != null) {
+                applicationScope.launch { pushRepository.refreshAndSyncCurrentToken() }
                 SignUpResult.SignedIn
             } else {
                 SignUpResult.EmailConfirmationRequired(cleanEmail)
@@ -134,6 +138,8 @@ class AuthRepositoryImpl @Inject constructor(
             return Result.success(Unit)
         }
         return runSuspendCatching {
+            // Delete FCM token before signing out while auth.uid() is still valid for RLS.
+            pushRepository.deleteCurrentToken()
             supabaseClientProvider.get().auth.signOut()
         }.fold(
             onSuccess = { Result.success(Unit) },

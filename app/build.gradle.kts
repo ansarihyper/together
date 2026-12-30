@@ -30,6 +30,16 @@ val supabaseUrl = localProperties.getProperty("SUPABASE_URL", "").trim()
 val supabaseAnonKey = localProperties.getProperty("SUPABASE_ANON_KEY", "").trim()
 val livekitUrl = localProperties.getProperty("LIVEKIT_URL", "").trim()
 
+val keystoreFilePath = localProperties.getProperty("KEYSTORE_FILE", "").trim()
+val keystorePassword = localProperties.getProperty("KEYSTORE_PASSWORD", "").trim()
+val keystoreAlias = localProperties.getProperty("KEY_ALIAS", "").trim()
+val keystoreKeyPassword = localProperties.getProperty("KEY_PASSWORD", "").trim()
+val releaseKeystoreFile = keystoreFilePath.takeIf { it.isNotBlank() }?.let { file(it) }
+val hasReleaseSigning = releaseKeystoreFile?.isFile == true &&
+    keystorePassword.isNotBlank() &&
+    keystoreAlias.isNotBlank() &&
+    keystoreKeyPassword.isNotBlank()
+
 android {
     namespace = "com.mzs.app"
     compileSdk {
@@ -52,13 +62,28 @@ android {
         buildConfigField("String", "LIVEKIT_URL", livekitUrl.toBuildConfigString())
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = keystorePassword
+                keyAlias = keystoreAlias
+                keyPassword = keystoreKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

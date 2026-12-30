@@ -2,7 +2,10 @@ package com.mzs.app.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.data.local.AppPreferences
+import com.mzs.app.data.media.MovieSyncController
 import com.mzs.app.domain.model.AuthSessionState
+import com.mzs.app.domain.model.VideoQualityPreset
 import com.mzs.app.domain.repository.AuthRepository
 import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
@@ -19,12 +22,28 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val roomRepository: RoomRepository,
     private val profileRepository: ProfileRepository,
+    private val appPreferences: AppPreferences,
+    private val movieSyncController: MovieSyncController,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            appPreferences.state.collect { prefs ->
+                _uiState.update {
+                    it.copy(
+                        notifyChat = prefs.notifyChat,
+                        notifyCalls = prefs.notifyCalls,
+                        notifyMedia = prefs.notifyMedia,
+                        videoQuality = prefs.videoQuality,
+                        autoDuckingEnabled = prefs.autoDuckingEnabled,
+                        hapticsEnabled = prefs.hapticsEnabled,
+                    )
+                }
+            }
+        }
         loadSettings()
     }
 
@@ -147,12 +166,26 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(errorMessage = message, isUploadingAvatar = false) }
     }
 
+    fun setNotifyChat(enabled: Boolean) = appPreferences.setNotifyChat(enabled)
+    fun setNotifyCalls(enabled: Boolean) = appPreferences.setNotifyCalls(enabled)
+    fun setNotifyMedia(enabled: Boolean) = appPreferences.setNotifyMedia(enabled)
+    fun setVideoQuality(preset: VideoQualityPreset) = appPreferences.setVideoQuality(preset)
+    fun setHapticsEnabled(enabled: Boolean) = appPreferences.setHapticsEnabled(enabled)
+    fun setAutoDuckingEnabled(enabled: Boolean) {
+        appPreferences.setAutoDuckingEnabled(enabled)
+        movieSyncController.setDuckingEnabled(enabled)
+    }
+
     fun setUnpairSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(showUnpairSheet = visible) }
     }
 
     fun setLogoutSheetVisible(visible: Boolean) {
         _uiState.update { it.copy(showLogoutSheet = visible) }
+    }
+
+    fun setAboutSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(showAboutSheet = visible) }
     }
 
     fun confirmUnpair() {

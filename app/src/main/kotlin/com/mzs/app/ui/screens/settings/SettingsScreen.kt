@@ -1,8 +1,12 @@
 package com.mzs.app.ui.screens.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,13 +37,17 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,7 +70,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mzs.app.BuildConfig
 import com.mzs.app.data.remote.AvatarImageEncoder
+import com.mzs.app.domain.model.VideoQualityPreset
 import com.mzs.app.ui.components.GlassCard
 import com.mzs.app.ui.components.GradientButton
 import com.mzs.app.ui.components.MzsBottomNavReservedHeight
@@ -70,7 +80,9 @@ import com.mzs.app.ui.components.MzsBottomSheet
 import com.mzs.app.ui.components.MzsTextField
 import com.mzs.app.ui.components.MzsTopBar
 import com.mzs.app.ui.components.PartnerAvatar
+import com.mzs.app.ui.screens.splash.MzsBrandMark
 import com.mzs.app.ui.theme.MZSTheme
+import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
 import com.mzs.app.ui.theme.MzsError
 import com.mzs.app.ui.theme.MzsErrorContainer
@@ -130,10 +142,23 @@ fun SettingsScreen(
         }
     }
 
+    val notifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
+
+    val needsNotifPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
     SettingsContent(
         uiState = uiState,
         showBackButton = showBackButton,
         bottomBarPadding = bottomBarPadding,
+        needsNotifPermission = needsNotifPermission,
+        onRequestNotifPermission = {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        },
         onBackClick = onBackClick,
         onPickAvatar = {
             pickAvatarLauncher.launch(
@@ -142,10 +167,52 @@ fun SettingsScreen(
         },
         onDisplayNameChange = viewModel::onDisplayNameChange,
         onSaveDisplayName = viewModel::saveDisplayName,
+        onToggleNotifyChat = viewModel::setNotifyChat,
+        onToggleNotifyCalls = viewModel::setNotifyCalls,
+        onToggleNotifyMedia = viewModel::setNotifyMedia,
+        onSelectVideoQuality = viewModel::setVideoQuality,
+        onToggleAutoDucking = viewModel::setAutoDuckingEnabled,
+        onToggleHaptics = viewModel::setHapticsEnabled,
+        onOpenAbout = { viewModel.setAboutSheetVisible(true) },
         onRequestUnpair = { viewModel.setUnpairSheetVisible(true) },
         onRequestLogout = { viewModel.setLogoutSheetVisible(true) },
         modifier = modifier,
     )
+
+    if (uiState.showAboutSheet) {
+        MzsBottomSheet(
+            onDismissRequest = { viewModel.setAboutSheetVisible(false) },
+            title = "About MZS",
+            subtitle = "Watch. Listen. Together.",
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                MzsBrandMark(modifier = Modifier.size(76.dp))
+                Spacer(modifier = Modifier.height(MzsSpacing.md))
+                Text(text = "MZS v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleLarge)
+                Spacer(modifier = Modifier.height(MzsSpacing.xs))
+                Text(
+                    text = "A private space for two with real-time chat, synced music, local-file movie nights, and LiveKit calls.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MzsTextSecondary,
+                )
+                Spacer(modifier = Modifier.height(MzsSpacing.md))
+                Text(
+                    text = "Privacy: Movies stay locally on each phone and are never uploaded.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MzsAccent,
+                )
+                Spacer(modifier = Modifier.height(MzsSpacing.xl))
+                GradientButton(
+                    text = "Close",
+                    onClick = { viewModel.setAboutSheetVisible(false) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
 
     if (uiState.showUnpairSheet) {
         MzsBottomSheet(
@@ -219,6 +286,15 @@ fun SettingsContent(
     onRequestUnpair: () -> Unit,
     onRequestLogout: () -> Unit,
     modifier: Modifier = Modifier,
+    needsNotifPermission: Boolean = false,
+    onRequestNotifPermission: () -> Unit = {},
+    onToggleNotifyChat: (Boolean) -> Unit = {},
+    onToggleNotifyCalls: (Boolean) -> Unit = {},
+    onToggleNotifyMedia: (Boolean) -> Unit = {},
+    onSelectVideoQuality: (VideoQualityPreset) -> Unit = {},
+    onToggleAutoDucking: (Boolean) -> Unit = {},
+    onToggleHaptics: (Boolean) -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -230,7 +306,7 @@ fun SettingsContent(
         topBar = {
             MzsTopBar(
                 title = "Settings",
-                subtitle = "Profile & pairing",
+                subtitle = "Profile, notifications & sync",
                 onBackClick = if (showBackButton) onBackClick else null,
             )
         },
@@ -477,34 +553,178 @@ fun SettingsContent(
                     }
                 }
 
-                // Account Session Card
+                // Notifications Card
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(MzsSpacing.xl),
                 ) {
                     Text(
-                        text = "ACCOUNT",
+                        text = "NOTIFICATIONS",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MzsTextSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    if (needsNotifPermission) {
+                        SettingsActionRow(
+                            label = "Enable Android notifications",
+                            subtitle = "Required on Android 13+ for calls & messages",
+                            icon = Icons.Rounded.Notifications,
+                            tint = MzsAccent,
+                            onClick = onRequestNotifPermission,
+                        )
+                        Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    }
+                    SettingsToggleRow(
+                        label = "Chat messages",
+                        subtitle = "Show replyable alerts when away from chat",
+                        checked = uiState.notifyChat,
+                        onCheckedChange = onToggleNotifyChat,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.sm))
+                    SettingsToggleRow(
+                        label = "Calls",
+                        subtitle = "Incoming ringtone & missed call alerts",
+                        checked = uiState.notifyCalls,
+                        onCheckedChange = onToggleNotifyCalls,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.sm))
+                    SettingsToggleRow(
+                        label = "Movies & music",
+                        subtitle = "When your partner starts watching or listening",
+                        checked = uiState.notifyMedia,
+                        onCheckedChange = onToggleNotifyMedia,
+                    )
+                }
+
+                // Video Quality & Sync Settings Card
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(MzsSpacing.xl),
+                ) {
+                    Text(
+                        text = "CALLS & SYNC",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MzsTextSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    Text(
+                        text = "Video call quality",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MzsTextPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.xs))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(MzsSpacing.sm),
+                    ) {
+                        VideoQualityPreset.entries.forEach { preset ->
+                            val selected = uiState.videoQuality == preset
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(MzsRadii.pill))
+                                    .background(if (selected) MzsPrimary.copy(alpha = 0.28f) else MzsSurfaceVariant)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (selected) MzsAccent else MzsThemeTokens.colors.divider,
+                                        shape = RoundedCornerShape(MzsRadii.pill),
+                                    )
+                                    .clickable { onSelectVideoQuality(preset) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = preset.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) Color.White else MzsTextSecondary,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    SettingsToggleRow(
+                        label = "Movie audio ducking",
+                        subtitle = "Lower movie volume slightly during calls",
+                        checked = uiState.autoDuckingEnabled,
+                        onCheckedChange = onToggleAutoDucking,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.sm))
+                    SettingsToggleRow(
+                        label = "Button haptics",
+                        subtitle = "Subtle tactile feedback on actions",
+                        checked = uiState.hapticsEnabled,
+                        onCheckedChange = onToggleHaptics,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.sm))
+                    Text(
+                        text = "Sync tolerance: 300 ms (music) · 400 ms (movies)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MzsTextSecondary,
+                    )
+                }
+
+                // Account & About Card
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(MzsSpacing.xl),
+                ) {
+                    Text(
+                        text = "ACCOUNT & ABOUT",
                         style = MaterialTheme.typography.labelSmall,
                         color = MzsTextSecondary,
                     )
                     Spacer(modifier = Modifier.height(MzsSpacing.md))
                     SettingsActionRow(
+                        label = "About MZS",
+                        subtitle = "Version ${BuildConfig.VERSION_NAME} · Watch. Listen. Together.",
+                        icon = Icons.Rounded.Info,
+                        tint = MzsAccent,
+                        onClick = onOpenAbout,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.sm))
+                    SettingsActionRow(
                         label = "Log Out",
-                        subtitle = "End your current session on this device",
+                        subtitle = "End your current session & clear push token",
                         icon = Icons.AutoMirrored.Rounded.Logout,
                         tint = MzsPrimary,
                         onClick = onRequestLogout,
                     )
                 }
-
-                Text(
-                    text = "More settings coming in future phases.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MzsThemeTokens.colors.textTertiary,
-                    modifier = Modifier.padding(horizontal = MzsSpacing.xs),
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    label: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(MzsRadii.field))
+            .background(MzsSurfaceVariant.copy(alpha = 0.5f))
+            .border(1.dp, MzsThemeTokens.colors.divider, RoundedCornerShape(MzsRadii.field))
+            .padding(horizontal = MzsSpacing.md, vertical = MzsSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = label, style = MaterialTheme.typography.titleSmall, color = MzsTextPrimary)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MzsTextSecondary)
+        }
+        Spacer(modifier = Modifier.width(MzsSpacing.sm))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = MzsAccent,
+            ),
+        )
     }
 }
 
@@ -548,7 +768,7 @@ private fun SettingsActionRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 920)
+@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 1520)
 @Composable
 private fun SettingsScreenPreview() {
     MZSTheme {

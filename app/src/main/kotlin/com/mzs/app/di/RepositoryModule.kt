@@ -8,6 +8,7 @@ import com.mzs.app.data.repository.ChatRepositoryImpl
 import com.mzs.app.data.repository.MovieRepositoryImpl
 import com.mzs.app.data.repository.MusicRepositoryImpl
 import com.mzs.app.data.repository.ProfileRepositoryImpl
+import com.mzs.app.data.repository.PushRepositoryImpl
 import com.mzs.app.data.repository.RoomRepositoryImpl
 import com.mzs.app.domain.repository.AppConfigRepository
 import com.mzs.app.domain.repository.AuthRepository
@@ -17,6 +18,7 @@ import com.mzs.app.domain.repository.LocalMovieRepository
 import com.mzs.app.domain.repository.MovieRepository
 import com.mzs.app.domain.repository.MusicRepository
 import com.mzs.app.domain.repository.ProfileRepository
+import com.mzs.app.domain.repository.PushRepository
 import com.mzs.app.domain.repository.RoomRepository
 import dagger.Binds
 import dagger.Module
@@ -81,4 +83,10 @@ abstract class RepositoryModule {
     abstract fun bindCallRepository(
         impl: CallRepositoryImpl,
     ): CallRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPushRepository(
+        impl: PushRepositoryImpl,
+    ): PushRepository
 }
