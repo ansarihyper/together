@@ -15,6 +15,8 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.storage
 import io.ktor.client.engine.okhttp.OkHttp
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
@@ -81,6 +83,7 @@ object SupabaseModule {
             }
             install(Postgrest)
             install(Realtime)
+            install(Storage)
         }
     }
 
@@ -95,4 +98,8 @@ object SupabaseModule {
     @Provides
     @Singleton
     fun provideSupabaseRealtime(client: SupabaseClient): Realtime = client.realtime
+
+    @Provides
+    @Singleton
+    fun provideSupabaseStorage(client: SupabaseClient): Storage = client.storage
 }

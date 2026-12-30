@@ -11,6 +11,8 @@ data class ProfileDto(
     val displayName: String = "",
     @SerialName("avatar_url")
     val avatarUrl: String? = null,
+    @SerialName("last_seen")
+    val lastSeen: String? = null,
     @SerialName("created_at")
     val createdAt: String = "",
 ) {
@@ -18,6 +20,7 @@ data class ProfileDto(
         id = id,
         displayName = displayName.ifBlank { "Member" },
         avatarUrl = avatarUrl,
+        lastSeen = lastSeen,
         createdAt = createdAt,
     )
 }

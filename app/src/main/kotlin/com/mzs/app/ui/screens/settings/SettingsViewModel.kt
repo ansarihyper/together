@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mzs.app.domain.model.AuthSessionState
 import com.mzs.app.domain.repository.AuthRepository
+import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val roomRepository: RoomRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -32,30 +34,117 @@ class SettingsViewModel @Inject constructor(
             val email = (session as? AuthSessionState.Authenticated)?.email.orEmpty()
             _uiState.update { it.copy(isLoading = true, email = email, errorMessage = null) }
 
-            roomRepository.getCurrentRoomMembership()
-                .onSuccess { membership ->
+            val membershipResult = roomRepository.getCurrentRoomMembership()
+            val membership = membershipResult.getOrNull()
+            val fallbackProfile = if (membership == null) {
+                profileRepository.getCurrentProfile().getOrNull()
+            } else {
+                null
+            }
+
+            val profileName = membership?.currentUser?.displayName
+                ?: fallbackProfile?.displayName
+                ?: email.substringBefore('@').ifBlank { "Member" }
+            val avatarUrl = membership?.currentUser?.avatarUrl ?: fallbackProfile?.avatarUrl
+
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    savedDisplayName = profileName,
+                    editedDisplayName = profileName,
+                    avatarUrl = avatarUrl,
+                    partnerName = membership?.partner?.displayName,
+                    roomCode = membership?.room?.code,
+                    hasRoom = membership != null,
+                    errorMessage = membershipResult.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
+    fun onDisplayNameChange(value: String) {
+        _uiState.update {
+            it.copy(
+                editedDisplayName = value,
+                nameError = null,
+                successMessage = null,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun saveDisplayName() {
+        val cleaned = _uiState.value.editedDisplayName.trim()
+        if (cleaned.length < 2) {
+            _uiState.update { it.copy(nameError = "Display name must be at least 2 characters.") }
+            return
+        }
+        if (_uiState.value.isSavingName) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isSavingName = true,
+                    nameError = null,
+                    successMessage = null,
+                    errorMessage = null,
+                )
+            }
+            profileRepository.updateDisplayName(cleaned)
+                .onSuccess { updated ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            displayName = membership?.currentUser?.displayName
-                                ?: email.substringBefore('@').ifBlank { "Member" },
-                            avatarUrl = membership?.currentUser?.avatarUrl,
-                            partnerName = membership?.partner?.displayName,
-                            roomCode = membership?.room?.code,
-                            hasRoom = membership != null,
+                            isSavingName = false,
+                            savedDisplayName = updated.displayName,
+                            editedDisplayName = updated.displayName,
+                            successMessage = "Display name updated.",
                         )
                     }
                 }
-                .onFailure {
+                .onFailure { err ->
                     _uiState.update {
                         it.copy(
-                            isLoading = false,
-                            displayName = email.substringBefore('@').ifBlank { "Member" },
-                            hasRoom = false,
+                            isSavingName = false,
+                            errorMessage = err.message ?: "Unable to update display name.",
                         )
                     }
                 }
         }
+    }
+
+    fun onAvatarEncoded(bytes: ByteArray) {
+        if (_uiState.value.isUploadingAvatar) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isUploadingAvatar = true,
+                    successMessage = null,
+                    errorMessage = null,
+                )
+            }
+            profileRepository.uploadAvatar(bytes, contentType = "image/jpeg")
+                .onSuccess { updated ->
+                    _uiState.update {
+                        it.copy(
+                            isUploadingAvatar = false,
+                            avatarUrl = updated.avatarUrl,
+                            successMessage = "Avatar updated.",
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isUploadingAvatar = false,
+                            errorMessage = err.message ?: "Unable to upload avatar.",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onAvatarPickError(message: String) {
+        _uiState.update { it.copy(errorMessage = message, isUploadingAvatar = false) }
     }
 
     fun setUnpairSheetVisible(visible: Boolean) {

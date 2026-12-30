@@ -1,0 +1,208 @@
+package com.mzs.app.ui.screens.main
+
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.mzs.app.ui.components.MzsBottomNavBar
+import com.mzs.app.ui.components.MzsBottomNavReservedHeight
+import com.mzs.app.ui.components.MzsBottomTab
+import com.mzs.app.ui.navigation.MzsRoute
+import com.mzs.app.ui.screens.home.HomeScreen
+import com.mzs.app.ui.screens.placeholder.PlaceholderFeatureScreen
+import com.mzs.app.ui.screens.settings.SettingsScreen
+import com.mzs.app.ui.theme.MzsAccent
+import com.mzs.app.ui.theme.MzsBackground
+import com.mzs.app.ui.theme.MzsPrimary
+
+@Composable
+fun MainScreen(
+    onLoggedOut: () -> Unit,
+    onUnpaired: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val tabNavController = rememberNavController()
+    val backStackEntry by tabNavController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+
+    val selectedTab = when {
+        destination?.hierarchy?.any { it.hasRoute<MzsRoute.ChatTab>() } == true -> MzsBottomTab.Chat
+        destination?.hierarchy?.any { it.hasRoute<MzsRoute.TogetherTab>() } == true -> MzsBottomTab.Together
+        destination?.hierarchy?.any { it.hasRoute<MzsRoute.SettingsTab>() } == true -> MzsBottomTab.Settings
+        else -> MzsBottomTab.Home
+    }
+
+    val showBottomBar = destination == null || MzsBottomTab.entries.any { tab ->
+        val matchesRoute = when (tab) {
+            MzsBottomTab.Home -> destination.hasRoute<MzsRoute.HomeTab>()
+            MzsBottomTab.Chat -> destination.hasRoute<MzsRoute.ChatTab>()
+            MzsBottomTab.Together -> destination.hasRoute<MzsRoute.TogetherTab>()
+            MzsBottomTab.Settings -> destination.hasRoute<MzsRoute.SettingsTab>()
+        }
+        matchesRoute
+    }
+
+    fun navigateToTab(tab: MzsBottomTab) {
+        val target: MzsRoute = when (tab) {
+            MzsBottomTab.Home -> MzsRoute.HomeTab
+            MzsBottomTab.Chat -> MzsRoute.ChatTab
+            MzsBottomTab.Together -> MzsRoute.TogetherTab
+            MzsBottomTab.Settings -> MzsRoute.SettingsTab
+        }
+        tabNavController.navigate(target) {
+            popUpTo(tabNavController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MzsBackground),
+    ) {
+        NavHost(
+            navController = tabNavController,
+            startDestination = MzsRoute.HomeTab,
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn(animationSpec = tween(220)) },
+            exitTransition = { fadeOut(animationSpec = tween(180)) },
+            popEnterTransition = { fadeIn(animationSpec = tween(220)) },
+            popExitTransition = { fadeOut(animationSpec = tween(180)) },
+        ) {
+            composable<MzsRoute.HomeTab> {
+                HomeScreen(
+                    bottomBarPadding = MzsBottomNavReservedHeight,
+                    onWatchMovieClick = {
+                        tabNavController.navigate(MzsRoute.WatchMovie) { launchSingleTop = true }
+                    },
+                    onListenMusicClick = {
+                        tabNavController.navigate(MzsRoute.ListenMusic) { launchSingleTop = true }
+                    },
+                    onChatClick = { navigateToTab(MzsBottomTab.Chat) },
+                    onVideoCallClick = {
+                        tabNavController.navigate(MzsRoute.VideoCall) { launchSingleTop = true }
+                    },
+                    onUnpaired = onUnpaired,
+                )
+            }
+
+            composable<MzsRoute.ChatTab> {
+                PlaceholderFeatureScreen(
+                    title = "Chat",
+                    subtitle = "Messages for two",
+                    description = "Coming in next phase",
+                    icon = Icons.Rounded.ChatBubbleOutline,
+                    accentColor = MzsPrimary,
+                    bottomPadding = MzsBottomNavReservedHeight,
+                )
+            }
+
+            composable<MzsRoute.TogetherTab> {
+                PlaceholderFeatureScreen(
+                    title = "Together",
+                    subtitle = "Movies & music in sync",
+                    description = "Coming in next phase",
+                    icon = Icons.Rounded.PlayCircleOutline,
+                    accentColor = MzsAccent,
+                    bottomPadding = MzsBottomNavReservedHeight,
+                )
+            }
+
+            composable<MzsRoute.SettingsTab> {
+                SettingsScreen(
+                    showBackButton = false,
+                    bottomBarPadding = MzsBottomNavReservedHeight,
+                    onBackClick = {},
+                    onLoggedOut = onLoggedOut,
+                    onUnpaired = onUnpaired,
+                )
+            }
+
+            composable<MzsRoute.WatchMovie>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                PlaceholderFeatureScreen(
+                    title = "Watch Movie",
+                    subtitle = "Watch together",
+                    description = "Coming in next phase",
+                    icon = Icons.Rounded.Movie,
+                    accentColor = MzsAccent,
+                    onBackClick = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable<MzsRoute.ListenMusic>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                PlaceholderFeatureScreen(
+                    title = "Listen Music",
+                    subtitle = "Synced playlists",
+                    description = "Coming in next phase",
+                    icon = Icons.Rounded.MusicNote,
+                    accentColor = MzsPrimary,
+                    onBackClick = { tabNavController.popBackStack() },
+                )
+            }
+
+            composable<MzsRoute.VideoCall>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                PlaceholderFeatureScreen(
+                    title = "Video Call",
+                    subtitle = "Face to face",
+                    description = "Coming in next phase",
+                    icon = Icons.Rounded.Videocam,
+                    accentColor = MzsAccent,
+                    onBackClick = { tabNavController.popBackStack() },
+                )
+            }
+        }
+
+        if (showBottomBar) {
+            MzsBottomNavBar(
+                selectedTab = selectedTab,
+                onSelectTab = ::navigateToTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}

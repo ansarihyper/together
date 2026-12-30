@@ -1,5 +1,8 @@
 package com.mzs.app.ui.screens.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,20 +13,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.PersonOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -34,25 +45,37 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mzs.app.data.remote.AvatarImageEncoder
 import com.mzs.app.ui.components.GlassCard
 import com.mzs.app.ui.components.GradientButton
+import com.mzs.app.ui.components.MzsBottomNavReservedHeight
 import com.mzs.app.ui.components.MzsBottomSheet
+import com.mzs.app.ui.components.MzsTextField
 import com.mzs.app.ui.components.MzsTopBar
 import com.mzs.app.ui.components.PartnerAvatar
 import com.mzs.app.ui.theme.MZSTheme
 import com.mzs.app.ui.theme.MzsBackground
 import com.mzs.app.ui.theme.MzsError
 import com.mzs.app.ui.theme.MzsErrorContainer
+import com.mzs.app.ui.theme.MzsGradients
+import com.mzs.app.ui.theme.MzsOnline
 import com.mzs.app.ui.theme.MzsPrimary
 import com.mzs.app.ui.theme.MzsRadii
 import com.mzs.app.ui.theme.MzsSpacing
@@ -61,6 +84,7 @@ import com.mzs.app.ui.theme.MzsSurfaceVariant
 import com.mzs.app.ui.theme.MzsTextPrimary
 import com.mzs.app.ui.theme.MzsTextSecondary
 import com.mzs.app.ui.theme.MzsThemeTokens
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,9 +92,29 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     onLoggedOut: () -> Unit,
     onUnpaired: () -> Unit,
+    modifier: Modifier = Modifier,
+    showBackButton: Boolean = true,
+    bottomBarPadding: Dp = 0.dp,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+
+    val pickAvatarLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            runCatching {
+                AvatarImageEncoder.encodeToJpegBytes(context, uri)
+            }.onSuccess { bytes ->
+                viewModel.onAvatarEncoded(bytes)
+            }.onFailure { err ->
+                viewModel.onAvatarPickError(err.message ?: "Could not process selected photo.")
+            }
+        }
+    }
 
     LaunchedEffect(uiState.event) {
         when (uiState.event) {
@@ -88,9 +132,19 @@ fun SettingsScreen(
 
     SettingsContent(
         uiState = uiState,
+        showBackButton = showBackButton,
+        bottomBarPadding = bottomBarPadding,
         onBackClick = onBackClick,
+        onPickAvatar = {
+            pickAvatarLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
+        },
+        onDisplayNameChange = viewModel::onDisplayNameChange,
+        onSaveDisplayName = viewModel::saveDisplayName,
         onRequestUnpair = { viewModel.setUnpairSheetVisible(true) },
         onRequestLogout = { viewModel.setLogoutSheetVisible(true) },
+        modifier = modifier,
     )
 
     if (uiState.showUnpairSheet) {
@@ -156,19 +210,28 @@ fun SettingsScreen(
 @Composable
 fun SettingsContent(
     uiState: SettingsUiState,
+    showBackButton: Boolean,
+    bottomBarPadding: Dp,
     onBackClick: () -> Unit,
+    onPickAvatar: () -> Unit,
+    onDisplayNameChange: (String) -> Unit,
+    onSaveDisplayName: () -> Unit,
     onRequestUnpair: () -> Unit,
     onRequestLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val focusManager = LocalFocusManager.current
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MzsBackground,
+        contentColor = MzsTextPrimary,
+        contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             MzsTopBar(
                 title = "Settings",
-                subtitle = "Account & pairing",
-                onBackClick = onBackClick,
+                subtitle = "Profile & pairing",
+                onBackClick = if (showBackButton) onBackClick else null,
             )
         },
     ) { innerPadding ->
@@ -180,8 +243,8 @@ fun SettingsContent(
                 .padding(
                     start = MzsSpacing.screenHorizontal,
                     end = MzsSpacing.screenHorizontal,
-                    top = innerPadding.calculateTopPadding() + MzsSpacing.lg,
-                    bottom = innerPadding.calculateBottomPadding() + MzsSpacing.xxl,
+                    top = innerPadding.calculateTopPadding() + MzsSpacing.md,
+                    bottom = innerPadding.calculateBottomPadding() + bottomBarPadding + MzsSpacing.xl,
                 ),
             verticalArrangement = Arrangement.spacedBy(MzsSpacing.lg),
         ) {
@@ -195,33 +258,129 @@ fun SettingsContent(
                     CircularProgressIndicator(color = MzsPrimary, strokeWidth = 3.dp)
                 }
             } else {
-                // Account Card
+                // Status feedback banners
+                AnimatedVisibility(visible = !uiState.successMessage.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(MzsRadii.field))
+                            .background(MzsOnline.copy(alpha = 0.14f))
+                            .border(1.dp, MzsOnline.copy(alpha = 0.4f), RoundedCornerShape(MzsRadii.field))
+                            .padding(MzsSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircleOutline,
+                            contentDescription = null,
+                            tint = MzsOnline,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(MzsSpacing.sm))
+                        Text(
+                            text = uiState.successMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MzsTextPrimary,
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = !uiState.errorMessage.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(MzsRadii.field))
+                            .background(MzsErrorContainer)
+                            .border(1.dp, MzsError.copy(alpha = 0.45f), RoundedCornerShape(MzsRadii.field))
+                            .padding(MzsSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = MzsError,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(MzsSpacing.sm))
+                        Text(
+                            text = uiState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MzsError,
+                        )
+                    }
+                }
+
+                // Profile Edit Card (Avatar upload + Display Name)
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(MzsSpacing.xl),
                 ) {
                     Text(
-                        text = "ACCOUNT",
+                        text = "PROFILE",
                         style = MaterialTheme.typography.labelSmall,
                         color = MzsTextSecondary,
                     )
-                    Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    Spacer(modifier = Modifier.height(MzsSpacing.lg))
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PartnerAvatar(
-                            displayName = uiState.displayName.ifBlank { "Member" },
-                            imageUrl = uiState.avatarUrl,
-                            size = 52.dp,
-                            showAccentRing = true,
-                            cutoutColor = MzsSurface,
-                        )
-                        Spacer(modifier = Modifier.width(MzsSpacing.md))
+                        Box(
+                            modifier = Modifier
+                                .size(78.dp)
+                                .clickable(
+                                    enabled = !uiState.isUploadingAvatar,
+                                    role = Role.Button,
+                                    onClick = onPickAvatar,
+                                ),
+                        ) {
+                            PartnerAvatar(
+                                displayName = uiState.savedDisplayName.ifBlank { "Member" },
+                                imageUrl = uiState.avatarUrl,
+                                size = 76.dp,
+                                showAccentRing = true,
+                                cutoutColor = MzsSurface,
+                            )
+                            if (uiState.isUploadingAvatar) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.55f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = MzsTextPrimary,
+                                        strokeWidth = 2.5.dp,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .size(28.dp)
+                                        .background(MzsSurface, CircleShape)
+                                        .padding(2.dp)
+                                        .background(MzsGradients.primaryDiagonal, CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CameraAlt,
+                                        contentDescription = "Change avatar",
+                                        tint = MzsTextPrimary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(MzsSpacing.lg))
+
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = uiState.displayName.ifBlank { "Member" },
-                                style = MaterialTheme.typography.titleMedium,
+                                text = uiState.savedDisplayName.ifBlank { "Member" },
+                                style = MaterialTheme.typography.titleLarge,
                                 color = MzsTextPrimary,
                             )
                             if (uiState.email.isNotBlank()) {
@@ -231,15 +390,49 @@ fun SettingsContent(
                                     color = MzsTextSecondary,
                                 )
                             }
+                            Spacer(modifier = Modifier.height(MzsSpacing.xs))
+                            Text(
+                                text = if (uiState.isUploadingAvatar) "Uploading photo..." else "Tap avatar to change",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MzsPrimary,
+                            )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(MzsSpacing.xl))
+
+                    MzsTextField(
+                        value = uiState.editedDisplayName,
+                        onValueChange = onDisplayNameChange,
+                        label = "Display name",
+                        placeholder = "Your display name",
+                        leadingIcon = Icons.Rounded.PersonOutline,
+                        enabled = !uiState.isSavingName,
+                        isError = uiState.nameError != null,
+                        supportingText = uiState.nameError,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                focusManager.clearFocus()
+                                if (uiState.canSaveDisplayName) onSaveDisplayName()
+                            },
+                        ),
+                    )
+
                     Spacer(modifier = Modifier.height(MzsSpacing.lg))
-                    SettingsActionRow(
-                        label = "Log Out",
-                        subtitle = "End your current session on this device",
-                        icon = Icons.AutoMirrored.Rounded.Logout,
-                        tint = MzsPrimary,
-                        onClick = onRequestLogout,
+
+                    GradientButton(
+                        text = "Save Name",
+                        onClick = {
+                            focusManager.clearFocus()
+                            onSaveDisplayName()
+                        },
+                        enabled = uiState.canSaveDisplayName,
+                        isLoading = uiState.isSavingName,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
 
@@ -284,29 +477,24 @@ fun SettingsContent(
                     }
                 }
 
-                AnimatedVisibility(visible = !uiState.errorMessage.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(MzsRadii.field))
-                            .background(MzsErrorContainer)
-                            .border(1.dp, MzsError.copy(alpha = 0.45f), RoundedCornerShape(MzsRadii.field))
-                            .padding(MzsSpacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MzsError,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(MzsSpacing.sm))
-                        Text(
-                            text = uiState.errorMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MzsError,
-                        )
-                    }
+                // Account Session Card
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(MzsSpacing.xl),
+                ) {
+                    Text(
+                        text = "ACCOUNT",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MzsTextSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(MzsSpacing.md))
+                    SettingsActionRow(
+                        label = "Log Out",
+                        subtitle = "End your current session on this device",
+                        icon = Icons.AutoMirrored.Rounded.Logout,
+                        tint = MzsPrimary,
+                        onClick = onRequestLogout,
+                    )
                 }
 
                 Text(
@@ -324,8 +512,8 @@ fun SettingsContent(
 private fun SettingsActionRow(
     label: String,
     subtitle: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: androidx.compose.ui.graphics.Color,
+    icon: ImageVector,
+    tint: Color,
     onClick: () -> Unit,
 ) {
     Row(
@@ -360,20 +548,26 @@ private fun SettingsActionRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F)
+@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 920)
 @Composable
 private fun SettingsScreenPreview() {
     MZSTheme {
         SettingsContent(
             uiState = SettingsUiState(
                 isLoading = false,
-                displayName = "Alex",
+                savedDisplayName = "Alex",
+                editedDisplayName = "Alex",
                 email = "alex@mzs.app",
                 partnerName = "Maya",
                 roomCode = "482917",
                 hasRoom = true,
             ),
+            showBackButton = false,
+            bottomBarPadding = MzsBottomNavReservedHeight,
             onBackClick = {},
+            onPickAvatar = {},
+            onDisplayNameChange = {},
+            onSaveDisplayName = {},
             onRequestUnpair = {},
             onRequestLogout = {},
         )

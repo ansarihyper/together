@@ -2,8 +2,11 @@ package com.mzs.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
+import com.mzs.app.domain.util.TimeFormatUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalTime
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,7 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
+    private val profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -25,14 +29,37 @@ class HomeViewModel @Inject constructor(
     private var roomUpdatesJob: Job? = null
 
     init {
-        loadHome()
+        loadHome(isRefresh = false, silent = false)
     }
 
-    fun loadHome() {
-        presenceJob?.cancel()
-        roomUpdatesJob?.cancel()
+    fun refresh() {
+        loadHome(isRefresh = true, silent = false)
+    }
+
+    fun refreshSilently() {
+        if (_uiState.value.isLoading || _uiState.value.isRefreshing) return
+        loadHome(isRefresh = false, silent = true)
+    }
+
+    fun retry() {
+        loadHome(isRefresh = false, silent = false)
+    }
+
+    private fun loadHome(isRefresh: Boolean, silent: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            if (!silent) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = !isRefresh && it.currentUserName.isBlank(),
+                        isRefreshing = isRefresh,
+                        errorMessage = null,
+                    )
+                }
+            }
+
+            // Best-effort heartbeat so partner sees accurate "Last seen" when offline.
+            profileRepository.touchLastSeen()
+
             roomRepository.getCurrentRoomMembership()
                 .onSuccess { membership ->
                     val partner = membership?.partner
@@ -40,36 +67,57 @@ class HomeViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 isUnpairedRedirect = true,
                             )
                         }
                         return@onSuccess
                     }
 
+                    val hour = LocalTime.now().hour
+                    val greeting = TimeFormatUtils.greetingForHour(hour, membership.currentUser.displayName)
+                    val days = TimeFormatUtils.daysTogether(membership.room.createdAt)
+                    val since = TimeFormatUtils.formatPairedSince(membership.room.createdAt)
+                    val lastSeen = TimeFormatUtils.formatLastSeen(partner.lastSeen)
+
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            isRefreshing = false,
                             errorMessage = null,
+                            greeting = greeting,
                             currentUserName = membership.currentUser.displayName,
                             currentUserAvatarUrl = membership.currentUser.avatarUrl,
                             partnerName = partner.displayName,
                             partnerAvatarUrl = partner.avatarUrl,
+                            partnerLastSeenLabel = lastSeen,
                             roomCode = membership.room.code,
+                            daysTogether = days,
+                            pairedSinceLabel = since,
                         )
                     }
 
-                    startPresence(
-                        roomId = membership.room.id,
-                        currentUserId = membership.currentUser.id,
-                        partnerId = partner.id,
-                    )
-                    startRoomUpdates(membership.room.id)
+                    if (presenceJob?.isActive != true || isRefresh) {
+                        startPresence(
+                            roomId = membership.room.id,
+                            currentUserId = membership.currentUser.id,
+                            partnerId = partner.id,
+                        )
+                    }
+                    if (roomUpdatesJob?.isActive != true || isRefresh) {
+                        startRoomUpdates(membership.room.id)
+                    }
                 }
                 .onFailure { err ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = err.message ?: "Unable to load your room.",
+                            isRefreshing = false,
+                            errorMessage = if (it.currentUserName.isBlank()) {
+                                err.message ?: "Unable to load your room."
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
@@ -107,7 +155,7 @@ class HomeViewModel @Inject constructor(
         roomUpdatesJob?.cancel()
         roomUpdatesJob = viewModelScope.launch {
             roomRepository.observeRoomUpdates(roomId)
-                .catch { /* Keep current view; pull/retry available */ }
+                .catch { /* Keep current view; pull-to-refresh available */ }
                 .collect { updated ->
                     if (updated == null || !updated.isPaired) {
                         _uiState.update { it.copy(isUnpairedRedirect = true) }

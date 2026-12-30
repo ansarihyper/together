@@ -2,13 +2,18 @@ package com.mzs.app.ui.screens.home
 
 data class HomeUiState(
     val isLoading: Boolean = true,
+    val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
     val isUnpairedRedirect: Boolean = false,
+    val greeting: String = "",
     val currentUserName: String = "",
     val currentUserAvatarUrl: String? = null,
     val partnerName: String = "",
     val partnerAvatarUrl: String? = null,
-    val roomCode: String = "",
+    val partnerLastSeenLabel: String = "Offline",
     val isPartnerOnline: Boolean = false,
+    val roomCode: String = "",
+    val daysTogether: Long = 1L,
+    val pairedSinceLabel: String? = null,
     val isSheetVisible: Boolean = false,
 )

@@ -113,11 +113,12 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.ui.compose)
 
-    // Supabase (Auth, Postgrest, Realtime)
+    // Supabase (Auth, Postgrest, Realtime, Storage)
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.realtime)
+    implementation(libs.supabase.storage)
 
     // Ktor client for Android (OkHttp engine provides WebSocket support for Realtime)
     implementation(libs.ktor.client.core)
