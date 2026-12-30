@@ -2,6 +2,8 @@ package com.mzs.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mzs.app.data.media.MusicSyncController
+import com.mzs.app.domain.model.Song
 import com.mzs.app.domain.repository.ChatRepository
 import com.mzs.app.domain.repository.ProfileRepository
 import com.mzs.app.domain.repository.RoomRepository
@@ -14,6 +16,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -22,6 +26,7 @@ class HomeViewModel @Inject constructor(
     private val roomRepository: RoomRepository,
     private val profileRepository: ProfileRepository,
     private val chatRepository: ChatRepository,
+    private val musicSyncController: MusicSyncController,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -32,6 +37,14 @@ class HomeViewModel @Inject constructor(
 
     init {
         loadHome(isRefresh = false, silent = false)
+        viewModelScope.launch {
+            musicSyncController.state
+                .map { it.songs.take(MAX_RECENT_SONGS) }
+                .distinctUntilChanged()
+                .collect { songs ->
+                    _uiState.update { it.copy(recentSongs = songs) }
+                }
+        }
     }
 
     fun refresh() {
@@ -114,6 +127,7 @@ class HomeViewModel @Inject constructor(
                     if (roomUpdatesJob?.isActive != true || isRefresh) {
                         startRoomUpdates(membership.room.id)
                     }
+                    musicSyncController.ensureInitialized()
                 }
                 .onFailure { err ->
                     _uiState.update {
@@ -129,6 +143,10 @@ class HomeViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    fun playSong(song: Song) {
+        musicSyncController.playSong(song)
     }
 
     fun setSheetVisible(visible: Boolean) {
@@ -175,5 +193,9 @@ class HomeViewModel @Inject constructor(
         presenceJob?.cancel()
         roomUpdatesJob?.cancel()
         super.onCleared()
+    }
+
+    private companion object {
+        const val MAX_RECENT_SONGS = 10
     }
 }

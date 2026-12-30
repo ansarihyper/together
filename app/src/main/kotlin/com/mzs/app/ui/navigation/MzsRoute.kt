@@ -32,12 +32,18 @@ sealed interface MzsRoute {
     @Serializable
     data object SettingsTab : MzsRoute
 
-    // Dedicated placeholder sub-routes launched from Home
+    // Dedicated sub-routes launched from Home / Together
     @Serializable
     data object WatchMovie : MzsRoute
 
     @Serializable
     data object ListenMusic : MzsRoute
+
+    @Serializable
+    data object NowPlaying : MzsRoute
+
+    @Serializable
+    data object MusicLibrary : MzsRoute
 
     @Serializable
     data object VideoCall : MzsRoute

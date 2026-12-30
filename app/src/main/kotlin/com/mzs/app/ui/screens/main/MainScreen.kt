@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,11 +36,13 @@ import com.mzs.app.ui.components.MzsBottomTab
 import com.mzs.app.ui.navigation.MzsRoute
 import com.mzs.app.ui.screens.chat.ChatScreen
 import com.mzs.app.ui.screens.home.HomeScreen
+import com.mzs.app.ui.screens.music.MusicLibraryScreen
+import com.mzs.app.ui.screens.music.NowPlayingScreen
+import com.mzs.app.ui.screens.music.TogetherHubScreen
 import com.mzs.app.ui.screens.placeholder.PlaceholderFeatureScreen
 import com.mzs.app.ui.screens.settings.SettingsScreen
 import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
-import com.mzs.app.ui.theme.MzsPrimary
 
 @Composable
 fun MainScreen(
@@ -126,7 +126,7 @@ fun MainScreen(
                         tabNavController.navigate(MzsRoute.WatchMovie) { launchSingleTop = true }
                     },
                     onListenMusicClick = {
-                        tabNavController.navigate(MzsRoute.ListenMusic) { launchSingleTop = true }
+                        tabNavController.navigate(MzsRoute.NowPlaying) { launchSingleTop = true }
                     },
                     onChatClick = { navigateToTab(MzsBottomTab.Chat) },
                     onVideoCallClick = {
@@ -143,13 +143,17 @@ fun MainScreen(
             }
 
             composable<MzsRoute.TogetherTab> {
-                PlaceholderFeatureScreen(
-                    title = "Together",
-                    subtitle = "Movies & music in sync",
-                    description = "Coming in next phase",
-                    icon = Icons.Rounded.PlayCircleOutline,
-                    accentColor = MzsAccent,
-                    bottomPadding = MzsBottomNavReservedHeight,
+                TogetherHubScreen(
+                    onOpenNowPlaying = {
+                        tabNavController.navigate(MzsRoute.NowPlaying) { launchSingleTop = true }
+                    },
+                    onOpenLibrary = {
+                        tabNavController.navigate(MzsRoute.MusicLibrary) { launchSingleTop = true }
+                    },
+                    onOpenWatchMovie = {
+                        tabNavController.navigate(MzsRoute.WatchMovie) { launchSingleTop = true }
+                    },
+                    bottomBarPadding = MzsBottomNavReservedHeight,
                 )
             }
 
@@ -189,13 +193,49 @@ fun MainScreen(
                     fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
                 },
             ) {
-                PlaceholderFeatureScreen(
-                    title = "Listen Music",
-                    subtitle = "Synced playlists",
-                    description = "Coming in next phase",
-                    icon = Icons.Rounded.MusicNote,
-                    accentColor = MzsPrimary,
+                NowPlayingScreen(
                     onBackClick = { tabNavController.popBackStack() },
+                    onOpenLibrary = {
+                        tabNavController.navigate(MzsRoute.MusicLibrary) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            composable<MzsRoute.NowPlaying>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                NowPlayingScreen(
+                    onBackClick = { tabNavController.popBackStack() },
+                    onOpenLibrary = {
+                        tabNavController.navigate(MzsRoute.MusicLibrary) { launchSingleTop = true }
+                    },
+                )
+            }
+
+            composable<MzsRoute.MusicLibrary>(
+                enterTransition = {
+                    fadeIn(tween(260)) + slideInHorizontally(tween(260)) { it / 8 }
+                },
+                popExitTransition = {
+                    fadeOut(tween(220)) + slideOutHorizontally(tween(220)) { it / 8 }
+                },
+            ) {
+                MusicLibraryScreen(
+                    onBackClick = { tabNavController.popBackStack() },
+                    onSongSelected = {
+                        val returnedToPlayer = tabNavController.popBackStack(
+                            route = MzsRoute.NowPlaying,
+                            inclusive = false,
+                        )
+                        if (!returnedToPlayer) {
+                            tabNavController.navigate(MzsRoute.NowPlaying) { launchSingleTop = true }
+                        }
+                    },
                 )
             }
 

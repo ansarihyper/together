@@ -1,5 +1,7 @@
 package com.mzs.app.ui.screens.home
 
+import com.mzs.app.domain.model.Song
+
 data class HomeUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
@@ -17,5 +19,6 @@ data class HomeUiState(
     val pairedSinceLabel: String? = null,
     val lastMessagePreview: String? = null,
     val unreadChatCount: Int = 0,
+    val recentSongs: List<Song> = emptyList(),
     val isSheetVisible: Boolean = false,
 )

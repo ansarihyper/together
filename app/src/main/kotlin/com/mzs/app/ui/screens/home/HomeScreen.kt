@@ -69,11 +69,14 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mzs.app.domain.model.Song
+import com.mzs.app.domain.util.MusicSyncMath
 import com.mzs.app.ui.components.GlassCard
 import com.mzs.app.ui.components.GradientButton
 import com.mzs.app.ui.components.MzsBottomNavReservedHeight
 import com.mzs.app.ui.components.MzsBottomSheet
 import com.mzs.app.ui.components.PartnerAvatar
+import com.mzs.app.ui.screens.music.SongArtworkThumb
 import com.mzs.app.ui.theme.MZSTheme
 import com.mzs.app.ui.theme.MzsAccent
 import com.mzs.app.ui.theme.MzsBackground
@@ -125,6 +128,10 @@ fun HomeScreen(
         onOpenDetails = { viewModel.setSheetVisible(true) },
         onWatchMovieClick = onWatchMovieClick,
         onListenMusicClick = onListenMusicClick,
+        onSongClick = { song ->
+            viewModel.playSong(song)
+            onListenMusicClick()
+        },
         onChatClick = onChatClick,
         onVideoCallClick = onVideoCallClick,
         modifier = modifier,
@@ -172,6 +179,7 @@ fun HomeContent(
     onOpenDetails: () -> Unit,
     onWatchMovieClick: () -> Unit,
     onListenMusicClick: () -> Unit,
+    onSongClick: (Song) -> Unit = {},
     onChatClick: () -> Unit,
     onVideoCallClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -449,27 +457,34 @@ fun HomeContent(
                                 }
                             }
 
-                            // 7. Recently played together (empty state horizontal list)
+                            // 7. Recently played together (real shared songs or empty state)
                             item {
                                 StaggeredEntrance(visible = contentVisible, delayMs = 310) {
-                                    EmptyMediaSection(
-                                        title = "Recently played together",
-                                        items = listOf(
-                                            EmptySlotItem(
-                                                title = "No tracks yet",
-                                                subtitle = "Tracks played together show here",
-                                                icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                                                accent = MzsPrimary,
+                                    if (uiState.recentSongs.isNotEmpty()) {
+                                        RecentlyPlayedSongsSection(
+                                            songs = uiState.recentSongs,
+                                            onSongClick = onSongClick,
+                                        )
+                                    } else {
+                                        EmptyMediaSection(
+                                            title = "Recently played together",
+                                            items = listOf(
+                                                EmptySlotItem(
+                                                    title = "No tracks yet",
+                                                    subtitle = "Upload music to sync live",
+                                                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                                    accent = MzsPrimary,
+                                                ),
+                                                EmptySlotItem(
+                                                    title = "Shared library",
+                                                    subtitle = "Tap to open music player",
+                                                    icon = Icons.Rounded.MusicNote,
+                                                    accent = MzsAccent,
+                                                ),
                                             ),
-                                            EmptySlotItem(
-                                                title = "Shared playlists",
-                                                subtitle = "Coming in next phase",
-                                                icon = Icons.Rounded.MusicNote,
-                                                accent = MzsAccent,
-                                            ),
-                                        ),
-                                        onCardClick = onListenMusicClick,
-                                    )
+                                            onCardClick = onListenMusicClick,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -875,6 +890,73 @@ private data class EmptySlotItem(
 )
 
 @Composable
+private fun RecentlyPlayedSongsSection(
+    songs: List<Song>,
+    onSongClick: (Song) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(MzsSpacing.md)) {
+        Text(
+            text = "Recently played together",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MzsTextPrimary,
+            modifier = Modifier.padding(horizontal = MzsSpacing.screenHorizontal),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = MzsSpacing.screenHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(MzsSpacing.md),
+        ) {
+            items(items = songs, key = { it.id }) { song ->
+                GlassCard(
+                    modifier = Modifier
+                        .width(248.dp)
+                        .height(96.dp),
+                    shape = RoundedCornerShape(MzsRadii.albumArt),
+                    contentPadding = PaddingValues(MzsSpacing.md),
+                    onClick = { onSongClick(song) },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SongArtworkThumb(
+                            coverUrl = song.coverUrl,
+                            title = song.title,
+                            size = 64.dp,
+                            cornerRadius = 14.dp,
+                        )
+                        Spacer(modifier = Modifier.width(MzsSpacing.md))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = song.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MzsTextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = song.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MzsTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = MusicSyncMath.formatTrackTime(song.durationMs),
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                color = MzsAccent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EmptyMediaSection(
     title: String,
     items: List<EmptySlotItem>,
@@ -1005,6 +1087,40 @@ private fun HomeScreenPreview() {
                 pairedSinceLabel = "Since Nov 19, 2026",
                 lastMessagePreview = "Starting it right now! 🍿",
                 unreadChatCount = 2,
+            ),
+            bottomBarPadding = MzsBottomNavReservedHeight,
+            onRefresh = {},
+            onRetry = {},
+            onOpenDetails = {},
+            onWatchMovieClick = {},
+            onListenMusicClick = {},
+            onChatClick = {},
+            onVideoCallClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF0F0A1F, heightDp = 1060)
+@Composable
+private fun HomeScreenWithSongsPreview() {
+    MZSTheme {
+        HomeContent(
+            uiState = HomeUiState(
+                isLoading = false,
+                greeting = "Good evening, Alex",
+                currentUserName = "Alex",
+                partnerName = "Maya",
+                partnerLastSeenLabel = "Last seen 5m ago",
+                isPartnerOnline = true,
+                roomCode = "482917",
+                daysTogether = 42L,
+                pairedSinceLabel = "Since Nov 19, 2026",
+                lastMessagePreview = "Starting it right now! 🍿",
+                unreadChatCount = 2,
+                recentSongs = listOf(
+                    Song("s1", "r1", "u1", "Particles", "Nothing But Thieves", audioPath = "a1", durationMs = 236_000L),
+                    Song("s2", "r1", "u2", "Midnight City", "M83", audioPath = "a2", durationMs = 243_000L),
+                ),
             ),
             bottomBarPadding = MzsBottomNavReservedHeight,
             onRefresh = {},
